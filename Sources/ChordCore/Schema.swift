@@ -268,10 +268,26 @@ public enum BindingsSchema {
         }
     }
 
+    /// `mouse` only — the held-button payload. Nested for the same reason
+    /// [WireDragScroll] is: a per-kind field has no business in the
+    /// top-level namespace.
+    public struct WireMouse: Codable, Sendable, Hashable {
+        /// `"left"` | `"right"` | `"middle"` | `"side1"` | `"side2"` |
+        /// `"other5"` | `"other6"` | `"other7"` — the same vocabulary
+        /// `trigger.name` uses for a `mouseButton` trigger.
+        public let button: String
+        public let maxMs: Int
+
+        enum CodingKeys: String, CodingKey {
+            case button
+            case maxMs = "max_ms"
+        }
+    }
+
     public struct WireAction: Codable, Sendable, Hashable {
         /// `"keys"` | `"shell"` | `"noop"` | `"set-variable"` (v2) |
         /// `"toggle-variable"` (chord 0.9.0+) | `"drag-scroll"`
-        /// (chord 3.0.0+).
+        /// (chord 3.0.0+) | `"mouse"` (chord 3.1.0+).
         public let kind: String
         /// `action-shell` / `action-keys` / `action-set-var`
         /// original user string. `nil` for `noop`.
@@ -291,12 +307,14 @@ public enum BindingsSchema {
         public let value: Int?
         /// `drag-scroll` only — the pointer-mode tuning.
         public let dragScroll: WireDragScroll?
+        /// `mouse` only — the held button + its watchdog.
+        public let mouse: WireMouse?
 
         /// Explicit so the multi-word field lands as snake_case like the
         /// rest of the wire format; the single-word cases are spelled out
         /// because naming any case opts the whole enum in.
         enum CodingKeys: String, CodingKey {
-            case kind, raw, modifiers, key, command, alias, variable, value
+            case kind, raw, modifiers, key, command, alias, variable, value, mouse
             case dragScroll = "drag_scroll"
         }
 
@@ -312,7 +330,8 @@ public enum BindingsSchema {
             alias: String? = nil,
             variable: String? = nil,
             value: Int? = nil,
-            dragScroll: WireDragScroll? = nil
+            dragScroll: WireDragScroll? = nil,
+            mouse: WireMouse? = nil
         ) {
             self.kind = kind
             self.raw = raw
@@ -323,6 +342,7 @@ public enum BindingsSchema {
             self.variable = variable
             self.value = value
             self.dragScroll = dragScroll
+            self.mouse = mouse
         }
     }
 
@@ -687,17 +707,11 @@ public enum BindingsSchema {
         }
     }
 
+    /// One name per button, wherever it appears — a `mouseButton` trigger's
+    /// `name`, an `action-mouse` value, the `--watch` log. [MouseButton.name]
+    /// is that single source.
     private static func mouseButtonName(_ b: MouseButton) -> String {
-        switch b {
-        case .left: return "left"
-        case .right: return "right"
-        case .middle: return "middle"
-        case .side1: return "side1"
-        case .side2: return "side2"
-        case .other5: return "other5"
-        case .other6: return "other6"
-        case .other7: return "other7"
-        }
+        b.name
     }
 
     /// Map a [Action] → [WireAction]. Caller supplies `raw` /
@@ -745,6 +759,13 @@ public enum BindingsSchema {
                     speed: spec.speed,
                     axis: spec.axis.rawValue,
                     invert: spec.invert,
+                    maxMs: spec.maxMs))
+        case .mouse(let spec):
+            return WireAction(
+                kind: kind,
+                raw: raw,
+                mouse: WireMouse(
+                    button: spec.button.name,
                     maxMs: spec.maxMs))
         }
     }

@@ -72,6 +72,11 @@
                 "required" : [
                   "action-drag-scroll"
                 ]
+              },
+              {
+                "required" : [
+                  "action-mouse"
+                ]
               }
             ]
           },
@@ -136,6 +141,9 @@
           ],
           "action-drag-scroll-speed" : [
             "action-drag-scroll"
+          ],
+          "action-mouse-max-ms" : [
+            "action-mouse"
           ],
           "action-set-value" : [
             "action-set-var"
@@ -231,6 +239,40 @@
                 ]
               }
             }
+          },
+          "action-mouse" : {
+            "description" : "Hold a real mouse button for as long as the trigger is held (drag-and-drop works). The button goes down on key-down and up on the paired release.",
+            "enum" : [
+              "left",
+              "right",
+              "middle",
+              "side1",
+              "side2",
+              "other5",
+              "other6",
+              "other7"
+            ],
+            "type" : "string",
+            "x-taplo" : {
+              "docs" : {
+                "enumValues" : [
+                  "Primary (left) button.",
+                  "Secondary (right) button.",
+                  "Middle \/ wheel button.",
+                  "Side button 1 (commonly \"back\").",
+                  "Side button 2 (commonly \"forward\").",
+                  "Button 5.",
+                  "Button 6.",
+                  "Button 7."
+                ]
+              }
+            }
+          },
+          "action-mouse-max-ms" : {
+            "default" : 30000,
+            "description" : "Watchdog ceiling (ms, >0): release the button after this long no matter what, so a lost release edge cannot leave it stuck down.",
+            "exclusiveMinimum" : 0,
+            "type" : "integer"
           },
           "action-noop" : {
             "const" : true,
@@ -391,6 +433,9 @@
                 "action-drag-scroll-speed" : [
                   "action-drag-scroll"
                 ],
+                "action-mouse-max-ms" : [
+                  "action-mouse"
+                ],
                 "action-set-value" : [
                   "action-set-var"
                 ],
@@ -485,6 +530,40 @@
                       ]
                     }
                   }
+                },
+                "action-mouse" : {
+                  "description" : "Hold a real mouse button for as long as the trigger is held (drag-and-drop works). The button goes down on key-down and up on the paired release.",
+                  "enum" : [
+                    "left",
+                    "right",
+                    "middle",
+                    "side1",
+                    "side2",
+                    "other5",
+                    "other6",
+                    "other7"
+                  ],
+                  "type" : "string",
+                  "x-taplo" : {
+                    "docs" : {
+                      "enumValues" : [
+                        "Primary (left) button.",
+                        "Secondary (right) button.",
+                        "Middle \/ wheel button.",
+                        "Side button 1 (commonly \"back\").",
+                        "Side button 2 (commonly \"forward\").",
+                        "Button 5.",
+                        "Button 6.",
+                        "Button 7."
+                      ]
+                    }
+                  }
+                },
+                "action-mouse-max-ms" : {
+                  "default" : 30000,
+                  "description" : "Watchdog ceiling (ms, >0): release the button after this long no matter what, so a lost release edge cannot leave it stuck down.",
+                  "exclusiveMinimum" : 0,
+                  "type" : "integer"
                 },
                 "action-noop" : {
                   "const" : true,
@@ -671,6 +750,7 @@
           "Each user-set `name` must be unique across [[bindings]] (auto `binding-N` names are exempt).",
           "`action-set-var` must not use a reserved `_seq_*` name (those are reserved for [[sequence]] state).",
           "`action-drag-scroll` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
+          "`action-mouse` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord), and takes a canonical button name (left \/ right \/ middle \/ side1 \/ side2 \/ other5–7 — not the `back` \/ `forward` input spellings).",
           "A [[bindings]] trigger must not collide with a [[sequence]] prefix; a sequence `name` must not be `_seq_*`."
         ],
         "x-taplo" : {
@@ -757,6 +837,11 @@
                 "required" : [
                   "action-drag-scroll"
                 ]
+              },
+              {
+                "required" : [
+                  "action-mouse"
+                ]
               }
             ]
           },
@@ -821,6 +906,9 @@
           ],
           "action-drag-scroll-speed" : [
             "action-drag-scroll"
+          ],
+          "action-mouse-max-ms" : [
+            "action-mouse"
           ],
           "action-set-value" : [
             "action-set-var"
@@ -916,6 +1004,40 @@
                 ]
               }
             }
+          },
+          "action-mouse" : {
+            "description" : "Hold a real mouse button for as long as the trigger is held (drag-and-drop works). The button goes down on key-down and up on the paired release.",
+            "enum" : [
+              "left",
+              "right",
+              "middle",
+              "side1",
+              "side2",
+              "other5",
+              "other6",
+              "other7"
+            ],
+            "type" : "string",
+            "x-taplo" : {
+              "docs" : {
+                "enumValues" : [
+                  "Primary (left) button.",
+                  "Secondary (right) button.",
+                  "Middle \/ wheel button.",
+                  "Side button 1 (commonly \"back\").",
+                  "Side button 2 (commonly \"forward\").",
+                  "Button 5.",
+                  "Button 6.",
+                  "Button 7."
+                ]
+              }
+            }
+          },
+          "action-mouse-max-ms" : {
+            "default" : 30000,
+            "description" : "Watchdog ceiling (ms, >0): release the button after this long no matter what, so a lost release edge cannot leave it stuck down.",
+            "exclusiveMinimum" : 0,
+            "type" : "integer"
           },
           "action-noop" : {
             "const" : true,
@@ -1070,6 +1192,7 @@
           "Each user-set `name` must be unique across [[bindings]] (auto `binding-N` names are exempt).",
           "`action-set-var` must not use a reserved `_seq_*` name (those are reserved for [[sequence]] state).",
           "`action-drag-scroll` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
+          "`action-mouse` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord), and takes a canonical button name (left \/ right \/ middle \/ side1 \/ side2 \/ other5–7 — not the `back` \/ `forward` input spellings).",
           "A [[bindings]] trigger must not collide with a [[sequence]] prefix; a sequence `name` must not be `_seq_*`."
         ]
       },
@@ -1210,6 +1333,11 @@
                       "required" : [
                         "action-drag-scroll"
                       ]
+                    },
+                    {
+                      "required" : [
+                        "action-mouse"
+                      ]
                     }
                   ]
                 },
@@ -1274,6 +1402,9 @@
                 ],
                 "action-drag-scroll-speed" : [
                   "action-drag-scroll"
+                ],
+                "action-mouse-max-ms" : [
+                  "action-mouse"
                 ],
                 "action-set-value" : [
                   "action-set-var"
@@ -1369,6 +1500,40 @@
                       ]
                     }
                   }
+                },
+                "action-mouse" : {
+                  "description" : "Hold a real mouse button for as long as the trigger is held (drag-and-drop works). The button goes down on key-down and up on the paired release.",
+                  "enum" : [
+                    "left",
+                    "right",
+                    "middle",
+                    "side1",
+                    "side2",
+                    "other5",
+                    "other6",
+                    "other7"
+                  ],
+                  "type" : "string",
+                  "x-taplo" : {
+                    "docs" : {
+                      "enumValues" : [
+                        "Primary (left) button.",
+                        "Secondary (right) button.",
+                        "Middle \/ wheel button.",
+                        "Side button 1 (commonly \"back\").",
+                        "Side button 2 (commonly \"forward\").",
+                        "Button 5.",
+                        "Button 6.",
+                        "Button 7."
+                      ]
+                    }
+                  }
+                },
+                "action-mouse-max-ms" : {
+                  "default" : 30000,
+                  "description" : "Watchdog ceiling (ms, >0): release the button after this long no matter what, so a lost release edge cannot leave it stuck down.",
+                  "exclusiveMinimum" : 0,
+                  "type" : "integer"
                 },
                 "action-noop" : {
                   "const" : true,
@@ -1519,6 +1684,7 @@
                 "Each user-set `name` must be unique across [[bindings]] (auto `binding-N` names are exempt).",
                 "`action-set-var` must not use a reserved `_seq_*` name (those are reserved for [[sequence]] state).",
                 "`action-drag-scroll` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
+                "`action-mouse` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord), and takes a canonical button name (left \/ right \/ middle \/ side1 \/ side2 \/ other5–7 — not the `back` \/ `forward` input spellings).",
                 "A [[bindings]] trigger must not collide with a [[sequence]] prefix; a sequence `name` must not be `_seq_*`."
               ]
             },

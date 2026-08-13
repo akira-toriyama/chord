@@ -139,12 +139,19 @@ public enum QuerySchema {
         /// binding is eating my pointer" has to be answerable from
         /// outside the daemon — this is that answer.
         public let dragScroll: String?
+        /// Mouse buttons `action-mouse` is holding down right now, empty when
+        /// none is. A button the OS believes is held turns every pointer
+        /// movement into a drag, and from outside the daemon that looks like
+        /// the machine is broken rather than like chord is holding something
+        /// — so it has to be nameable here.
+        public let mouseHold: [MouseHold]
 
         public init(
             queriedAt: String, paused: Bool, axGranted: Bool,
             version: String, uptimeS: Int, configLoadedAt: String?,
             inputMonitoringGranted: Bool = false,
-            dragScroll: String? = nil
+            dragScroll: String? = nil,
+            mouseHold: [MouseHold] = []
         ) {
             self.schema = QuerySchema.version
             self.queriedAt = queriedAt
@@ -156,6 +163,7 @@ public enum QuerySchema {
             self.uptimeS = uptimeS
             self.configLoadedAt = configLoadedAt
             self.dragScroll = dragScroll
+            self.mouseHold = mouseHold
         }
 
         enum CodingKeys: String, CodingKey {
@@ -166,6 +174,20 @@ public enum QuerySchema {
             case uptimeS = "uptime_s"
             case configLoadedAt = "config_loaded_at"
             case dragScroll = "drag_scroll"
+            case mouseHold = "mouse_hold"
+        }
+    }
+
+    /// One held mouse button and the binding holding it.
+    public struct MouseHold: Codable, Sendable, Hashable {
+        /// [MouseButton.name] — `"left"` / `"right"` / `"middle"` /
+        /// `"side1"` / `"side2"` / `"other5"`–`"other7"`.
+        public let button: String
+        public let binding: String
+
+        public init(button: String, binding: String) {
+            self.button = button
+            self.binding = binding
         }
     }
 

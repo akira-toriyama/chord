@@ -48,6 +48,9 @@ Actions:
 - **`action-drag-scroll`** — hold the trigger, and mouse movement
   scrolls instead of moving the cursor (which stays pinned). Tunable
   speed / axis / invert; see [Drag-scroll](#drag-scroll). (chord 3.0.0+)
+- **`action-mouse`** — hold a real mouse button for as long as the
+  trigger is held, so drag-and-drop works; see
+  [Mouse buttons](#mouse-buttons-as-an-action). (chord 3.1.0+)
 - **`action-*-on-up` halves** — fire on key release too
 - **`passthrough = true`** — fire AND let the original key through
 - **`repeat = fire-each | ignore | passthrough`** — per-binding
@@ -326,6 +329,57 @@ trigger is held — a keyboard-only config never pays for it. Drag-scroll
 is deliberately the only continuous-pointer feature chord has; gestures
 and path-based input belong to [wand](https://github.com/akira-toriyama/wand)
 (see [docs/non-goals.md](docs/non-goals.md) §7).
+
+### Mouse buttons as an action
+
+Mouse buttons used to be input-only: `input = "mouse.side1"` bound one,
+but nothing could emit one. `action-mouse` closes that — bind any
+trigger to a real button:
+
+```toml
+[[bindings]]
+name = "v-key → left click"
+input = "TU_LL_F"
+action-mouse = "left"
+```
+
+The button is **held for exactly as long as the trigger is**: the
+key-down presses it, the paired release lifts it. That is what makes
+drag-and-drop, text selection and window dragging work — a click that
+went down and up in the same instant could do none of them.
+
+Buttons: `left` / `right` / `middle` / `side1` / `side2` / `other5` /
+`other6` / `other7`. (`input` also accepts `mouse.back` /
+`mouse.forward` as spellings of `side1` / `side2`; `action-mouse` takes
+the canonical name only.)
+
+Modifiers you are physically holding ride along, the way they do on a
+real button — hold shift and the click is a shift-click. Worth knowing
+if your trigger is a chord: `input = "cmd - x"` posts a **cmd**-click,
+because cmd really is still down. Pick a modifier-free trigger if you
+want a plain click.
+
+Optional tuning:
+
+```toml
+[[bindings]]
+name = "thumb button → middle click"
+input = "mouse.side1"
+action-mouse = "middle"
+action-mouse-max-ms = 10000      # watchdog ceiling (default 30000)
+```
+
+- **`-max-ms`** is a safety net, not a feature. If the release event
+  never arrives (an unplugged dongle, a dropped v-key release report),
+  the button would otherwise stay down — and a button the OS thinks is
+  held turns every mouse movement into a drag. `chord daemon --reload`,
+  `chord daemon --pause` and daemon shutdown also release it, and
+  `chord query --status` lists every live hold under `mouse_hold`.
+
+Several buttons can be held at once. A binding using `action-mouse`
+carries no other action — one press has one owner — and it needs a
+trigger with a real release, so `scroll.*` and bare modifier chords are
+refused at load rather than wedging a button at runtime.
 
 See [`config.toml`](./config.toml) for the full template with every
 option commented inline.

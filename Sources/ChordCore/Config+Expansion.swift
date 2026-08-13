@@ -111,7 +111,7 @@ extension Config {
         // The down and on-up halves are independent — overriding the press
         // action does not discard an inherited `-on-up`, and vice versa.
         let primaryActionKeys = Set(
-            ChordConfigSchema.actionUnionFields().map(\.key) + dragScrollTuningKeys)
+            ChordConfigSchema.actionUnionFields().map(\.key) + allActionTuningKeys)
         let onUpActionKeys = Set(ChordConfigSchema.onUpFields().map(\.key))
 
         var out: [(row: [String: TOML.Value], spans: RowSpans)] = []

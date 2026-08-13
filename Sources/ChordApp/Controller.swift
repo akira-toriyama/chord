@@ -62,6 +62,7 @@ public final class Controller {
 
     public func stop() {
         stopDragScroll(trigger: nil, reason: "daemon stop")
+        stopMouseHold(trigger: nil, reason: "daemon stop")
         source.stop()
         vkeySource.stop()
         motionSource.stop()
@@ -205,6 +206,14 @@ public final class Controller {
                             + "drag-scroll unavailable)")
                     return .passthrough
                 }
+            case .mouse(let spec):
+                // Same ownership rule as the two cases above and as
+                // drag-scroll: the thing with a lifetime is App-layer state,
+                // so the Controller holds the ledger and the Adapter only
+                // learns about individual edges. Keyed by the EVENT's trigger
+                // so a `[[fallbacks]]` `.anyKey` row still pairs with its
+                // concrete release.
+                startMouseHold(spec: spec, binding: binding, trigger: event.trigger)
             case .keys, .shell, .noop:
                 applyAction(binding.action, for: binding)
             }
@@ -315,6 +324,12 @@ public final class Controller {
         // their way out of. `stopDragScroll` is already scoped by trigger, so
         // a release that owns nothing is a no-op.
         stopDragScroll(trigger: trigger, reason: "release")
+        // Same contract, higher stakes: a button the OS still believes is
+        // down turns every later pointer movement into a drag, and unlike a
+        // pinned cursor there is no trigger left to let go of. So this too
+        // runs unconditionally, ahead of the pending-up lookup, and is scoped
+        // by trigger so a release owning nothing is a no-op.
+        stopMouseHold(trigger: trigger, reason: "release")
         guard let binding = takePendingUp(trigger: trigger) else {
             return .passthrough
         }
@@ -341,6 +356,11 @@ public final class Controller {
         // is the same silent-leak shape as an unclearable variable —
         // except the user cannot work around this one.
         stopDragScroll(trigger: nil, reason: "reload")
+        // And release every held button, for the same reason one notch
+        // louder: the reload may have dropped the binding that owns it, and
+        // a stuck button is the one leak the user cannot work around from
+        // the outside — every click they try to fix it with is a drag.
+        stopMouseHold(trigger: nil, reason: "reload")
         variableStore.reset()
         pendingUpsLock.lock()
         pendingUps = nil
@@ -445,6 +465,12 @@ public final class Controller {
             // rather than started, because a mode opened here would have
             // no edge that could ever close it.
             Log.debug("drag-scroll: ignored on a path with no paired release")
+        case .mouse:
+            // Same unreachable-in-practice guard as drag-scroll above: the
+            // parser rejects `action-mouse` on both paths that funnel through
+            // here without a paired release. Pressing a button here would
+            // leave it down with no edge that could ever release it.
+            Log.debug("mouse: ignored on a path with no paired release")
         case .keys, .shell, .noop:
             var b = binding
             b.action = action
@@ -524,7 +550,10 @@ public final class Controller {
         // cursor is the loudest form of eating input, so it has to go too
         // — the paused hot path returns before the matcher and would
         // never reach the release that closes the mode.
-        if value { stopDragScroll(trigger: nil, reason: "paused") }
+        if value {
+            stopDragScroll(trigger: nil, reason: "paused")
+            stopMouseHold(trigger: nil, reason: "paused")
+        }
         let status = value ? "paused" : "resumed"
         Log.line("control: \(status)")
         Control.writeStatus("\(status) bindings=\(matcher.bindings.count)")
@@ -881,6 +910,7 @@ private let vkeyLock = NSLock()
         func startForTesting(matcher: Matcher) throws {
             resetState()
             Controller.resetDragScrollSeamsForTesting()
+            Controller.resetMouseSeamsForTesting()
             self.matcher = matcher
             publishMatcher()
             // Same gate production uses: a matcher with an

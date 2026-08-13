@@ -151,7 +151,8 @@ extension Controller {
                     uptimeS: uptime,
                     configLoadedAt: meta.configLoadedAt.map(QuerySchema.iso),
                     inputMonitoringGranted: Permissions.isInputMonitoringTrusted(),
-                    dragScroll: dragScrollStatus()))
+                    dragScroll: dragScrollStatus(),
+                    mouseHold: mouseHoldStatus()))
         case .vars:
             return QuerySchema.encode(
                 QuerySchema.VarsResponse(

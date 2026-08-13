@@ -57,6 +57,22 @@ extension Config {
         case .invalid: return nil  // warning already emitted
         }
 
+        // chord 3.1.0+ `action-mouse` — the held mouse BUTTON. Second in
+        // line, and ahead of everything below, for the same reason
+        // drag-scroll is first: it too claims the whole down/up span, so its
+        // mutual-exclusion sweep only gets to report a clash by running
+        // before any branch that can return. Order between the two
+        // span-owners is arbitrary but fixed — drag-scroll wins the message
+        // when a row somehow declares both.
+        switch parseMouseAction(
+            row: row, section: section, name: name, spans: spans,
+            suffix: suffix, fieldLabel: fieldLabel, warnings: &warnings)
+        {
+        case .absent: break  // fall through to other action-*
+        case .ok(let pa): return pa
+        case .invalid: return nil  // warning already emitted
+        }
+
         // chord 0.9.0+ native action sugar: each `action-<native>` is
         // desugared to a fixed `.keys` primary action targeting the
         // macOS default shortcut. No shell-out, no new Action case;
@@ -447,6 +463,27 @@ extension Config {
         "action-drag-scroll-max-ms"
     ]
 
+    /// Same, for `action-mouse`.
+    static let mouseTuningKeys = ["action-mouse-max-ms"]
+
+    /// Every `action-*` that owns sibling tuning keys, paired with the keys
+    /// it owns and the warning kind an orphan of those keys reports.
+    ///
+    /// One table rather than one function per action: an orphan check is
+    /// the same three lines every time, and the copy that gets forgotten is
+    /// how a tuning key silently does nothing.
+    static let actionTuningGroups:
+        [(owner: String, keys: [String], kind: ConfigWarning.Kind)] = [
+            ("action-drag-scroll", dragScrollTuningKeys, .dragScrollParseError),
+            ("action-mouse", mouseTuningKeys, .mouseParseError)
+        ]
+
+    /// Flattened [actionTuningGroups] — the per-app layering set needs the
+    /// keys without the grouping.
+    static var allActionTuningKeys: [String] {
+        actionTuningGroups.flatMap(\.keys)
+    }
+
     /// chord 3.0.0+ `action-drag-scroll = true` (+ its `-speed` /
     /// `-axis` / `-invert` / `-max-ms` siblings) → [Action.dragScroll].
     ///
@@ -545,27 +582,108 @@ extension Config {
         return .ok(ParsedAction(action: .dragScroll(spec), raw: dragKey))
     }
 
-    /// `action-drag-scroll-*` tuning present without the
-    /// `action-drag-scroll` key that gives it meaning. Same shape as the
-    /// `action-set-value`-without-`action-set-var` orphan check: a typo
-    /// that silently does nothing is worse than a dropped binding.
-    static func rejectOrphanDragScrollTuning(
+    /// chord 3.1.0+ `action-mouse = "left"` (+ its `-max-ms` sibling) →
+    /// [Action.mouse].
+    ///
+    /// The refusals mirror `parseDragScrollAction`'s, because the two share
+    /// the property that generates them: the action owns the whole down/up
+    /// span. What differs is the cost of getting it wrong — a mode that
+    /// outlives its trigger leaves a mouse button the OS believes is still
+    /// held, which turns every later pointer movement into a drag. So:
+    ///   * the `-on-up` spelling (the release half is the mode's own edge)
+    ///   * an unknown button name — a typo that quietly bound nothing would
+    ///     be indistinguishable from a dead key
+    ///   * any other `action-*` on the row, `-on-up` halves included
+    ///   * an out-of-domain `-max-ms`
+    private static func parseMouseAction(
+        row: [String: TOML.Value],
+        section: String, name: String, spans: RowSpans,
+        suffix: String, fieldLabel: String,
+        warnings: inout [ConfigWarning]
+    ) -> ActionParseOutcome {
+        let mouseKey = "action-mouse\(suffix)"
+        guard let raw = row[mouseKey] else { return .absent }
+
+        func reject(_ msg: String, field: String) -> ActionParseOutcome {
+            let span = spans.value(field) ?? spans.key(field)
+            warnings.append(
+                ConfigWarning(
+                    kind: .mouseParseError,
+                    message: "\(section) '\(name)'\(sourceTag(span))\(fieldLabel): \(msg)",
+                    source: span, bindingName: name))
+            return .invalid
+        }
+
+        if !suffix.isEmpty {
+            return reject(
+                "\(mouseKey) is not allowed on -on-up paths — the button "
+                    + "already releases on the paired up",
+                field: mouseKey)
+        }
+        guard let spelling = raw.asString else {
+            return reject("\(mouseKey) must be a string", field: mouseKey)
+        }
+        guard let button = MouseButton(name: spelling) else {
+            let domain = MouseButton.allCases.map(\.name).joined(separator: " / ")
+            return reject(
+                "\(mouseKey): unknown button '\(spelling)' — expected one of "
+                    + domain,
+                field: mouseKey)
+        }
+        // One press, one owner — same sweep as drag-scroll's, and derived
+        // from the same descriptor so a newly-added action-* is covered
+        // without editing this line.
+        let clashes =
+            (ChordConfigSchema.actionUnionFields()
+            + ChordConfigSchema.onUpFields())
+            .map(\.key)
+            .filter { $0 != mouseKey && row[$0] != nil }
+        if let clash = clashes.sorted().first {
+            return reject(
+                "\(mouseKey) is mutually exclusive with \(clash) — it owns "
+                    + "the whole down/up span",
+                field: mouseKey)
+        }
+
+        var spec = MouseActionSpec(button: button)
+        if let rawMs = row["action-mouse-max-ms"] {
+            guard let v = rawMs.asInt, v > 0 else {
+                return reject(
+                    "action-mouse-max-ms must be an integer > 0 (ms)",
+                    field: "action-mouse-max-ms")
+            }
+            spec.maxMs = v
+        }
+        return .ok(ParsedAction(action: .mouse(spec), raw: spelling))
+    }
+
+    /// An `action-*-…` tuning key present without the `action-*` that gives
+    /// it meaning. Same shape as the
+    /// `action-set-value`-without-`action-set-var` orphan check: a typo that
+    /// silently does nothing is worse than a dropped binding.
+    ///
+    /// Walks [actionTuningGroups] so every span-owning action gets the check
+    /// by being listed there, not by someone remembering to add a function.
+    static func rejectOrphanActionTuning(
         row: [String: TOML.Value],
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> Bool {
-        guard row["action-drag-scroll"] == nil else { return false }
-        guard let orphan = dragScrollTuningKeys.filter({ row[$0] != nil }).sorted().first
-        else { return false }
-        let span = spans.key(orphan)
-        warnings.append(
-            ConfigWarning(
-                kind: .dragScrollParseError,
-                message:
-                    "\(section) '\(name)'\(sourceTag(span)): "
-                    + "\(orphan) present without action-drag-scroll",
-                source: span, bindingName: name))
-        return true
+        for group in actionTuningGroups {
+            guard row[group.owner] == nil else { continue }
+            guard let orphan = group.keys.filter({ row[$0] != nil }).sorted().first
+            else { continue }
+            let span = spans.key(orphan)
+            warnings.append(
+                ConfigWarning(
+                    kind: group.kind,
+                    message:
+                        "\(section) '\(name)'\(sourceTag(span)): "
+                        + "\(orphan) present without \(group.owner)",
+                    source: span, bindingName: name))
+            return true
+        }
+        return false
     }
 
     /// Parse `action-keys` value (string or array) into one or more

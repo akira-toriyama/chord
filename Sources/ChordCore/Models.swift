@@ -162,7 +162,7 @@ public enum Trigger: Hashable, Sendable {
     case anyVKey
 }
 
-public enum MouseButton: Int, Hashable, Sendable, Codable {
+public enum MouseButton: Int, Hashable, Sendable, Codable, CaseIterable {
     case left = 0
     case right = 1
     case middle = 2
@@ -171,6 +171,35 @@ public enum MouseButton: Int, Hashable, Sendable, Codable {
     case other5 = 5
     case other6 = 6
     case other7 = 7
+
+    /// The button's one name — the spelling `action-mouse` accepts, the
+    /// `trigger.name` the wire schema emits, and the `--watch` log's word.
+    ///
+    /// `input = "mouse.back"` / `"mouse.forward"` still parse (they predate
+    /// this and stay), but they are `input`-grammar conveniences, not second
+    /// names for the button: `mouse.back` resolves to `side1` and every
+    /// surface downstream says `side1`. `action-mouse` therefore takes the
+    /// canonical name only — a new surface has no legacy to carry.
+    public var name: String {
+        switch self {
+        case .left: return "left"
+        case .right: return "right"
+        case .middle: return "middle"
+        case .side1: return "side1"
+        case .side2: return "side2"
+        case .other5: return "other5"
+        case .other6: return "other6"
+        case .other7: return "other7"
+        }
+    }
+
+    /// Inverse of [name]. `nil` for anything outside the canonical set —
+    /// including the `back` / `forward` input-grammar spellings.
+    public init?(name: String) {
+        guard let match = MouseButton.allCases.first(where: { $0.name == name })
+        else { return nil }
+        self = match
+    }
 }
 
 public enum ScrollDirection: String, Hashable, Sendable, Codable {
@@ -232,6 +261,15 @@ public enum Action: Hashable, Sendable {
     /// reason the state-mutating actions above are: the thing being
     /// mutated is App-layer state, not an OS effect.
     case dragScroll(DragScrollSpec)
+    /// chord 3.1.0+: post a real mouse button, following the trigger's
+    /// press — down opens it, the paired up closes it. The SECOND action
+    /// with a duration, and it exists as one for the reason drag-scroll's
+    /// does not apply to a click: a button that only ever went down-and-up
+    /// instantly could not drag, and drag-and-drop is the majority of what
+    /// a remapped left button is for. Intercepted by the Controller (which
+    /// owns the held-button ledger) rather than handed to the dispatcher,
+    /// same as [dragScroll] and the state-mutating cases above.
+    case mouse(MouseActionSpec)
 
     /// Stable wire/log discriminator for this action — the single
     /// source for the `action.kind` string emitted by the schema
@@ -246,6 +284,7 @@ public enum Action: Hashable, Sendable {
         case .setVariable: return "set-variable"
         case .toggleVariable: return "toggle-variable"
         case .dragScroll: return "drag-scroll"
+        case .mouse: return "mouse"
         }
     }
 }

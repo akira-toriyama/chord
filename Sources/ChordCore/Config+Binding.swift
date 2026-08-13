@@ -70,10 +70,11 @@ extension Config {
                     source: span, bindingName: name))
             return nil
         }
-        // `action-drag-scroll-*` tuning with no `action-drag-scroll` to tune.
-        // Checked ahead of parseAction so the message names the orphan key
-        // instead of the generic "no action-* key provided".
-        if rejectOrphanDragScrollTuning(
+        // Tuning keys with no `action-*` to tune (`action-drag-scroll-speed`
+        // without `action-drag-scroll`, `action-mouse-max-ms` without
+        // `action-mouse`). Checked ahead of parseAction so the message names
+        // the orphan key instead of the generic "no action-* key provided".
+        if rejectOrphanActionTuning(
             row: row, section: section, name: name,
             spans: spans, warnings: &warnings)
         {
@@ -91,13 +92,20 @@ extension Config {
             warnings: &warnings)
         guard let parsedAction = actionResult else { return nil }
 
-        // Drag-scroll is bounded by its own release. A trigger that has no
-        // paired release would open a mode only the watchdog could ever
-        // close — the cursor would stay pinned for `max-ms` with nothing
-        // the user could press to stop it. `.scroll` has no up half at all
-        // (registerPendingUp skips it), and `.modifiersOnly` reports mask
-        // transitions rather than a down/up pair.
-        if case .dragScroll = parsedAction.action {
+        // Both span-owning actions are bounded by their own release. A
+        // trigger that has no paired release would open a mode only the
+        // watchdog could ever close — the cursor pinned, or a mouse button
+        // held down, for `max-ms` with nothing the user could press to stop
+        // it. `.scroll` has no up half at all (registerPendingUp skips it),
+        // and `.modifiersOnly` reports mask transitions rather than a
+        // down/up pair.
+        let spanOwner: (field: String, kind: ConfigWarning.Kind)?
+        switch parsedAction.action {
+        case .dragScroll: spanOwner = ("action-drag-scroll", .dragScrollParseError)
+        case .mouse: spanOwner = ("action-mouse", .mouseParseError)
+        case .keys, .shell, .noop, .setVariable, .toggleVariable: spanOwner = nil
+        }
+        if let spanOwner {
             let unpaired: String?
             switch parsed.trigger {
             case .scroll: unpaired = "a scroll trigger"
@@ -105,13 +113,13 @@ extension Config {
             case .key, .mouseButton, .vkey, .anyKey, .anyVKey: unpaired = nil
             }
             if let unpaired {
-                let span = spans.value("action-drag-scroll") ?? spans.header
+                let span = spans.value(spanOwner.field) ?? spans.header
                 warnings.append(
                     ConfigWarning(
-                        kind: .dragScrollParseError,
+                        kind: spanOwner.kind,
                         message:
                             "\(section) '\(name)'\(sourceTag(span)): "
-                            + "action-drag-scroll needs a trigger with a paired "
+                            + "\(spanOwner.field) needs a trigger with a paired "
                             + "release; \(unpaired) has none",
                         source: span, bindingName: name))
                 return nil
@@ -345,6 +353,17 @@ extension Config {
                             + "passthrough never captures)",
                         source: span, bindingName: name))
                 return nil
+            case .mouse:
+                warnings.append(
+                    ConfigWarning(
+                        kind: .mouseParseError,
+                        message:
+                            "\(section) '\(name)'\(sourceTag(span)): "
+                            + "passthrough is incompatible with action-mouse "
+                            + "(the button releases on the paired release, which "
+                            + "passthrough never captures)",
+                        source: span, bindingName: name))
+                return nil
             case .shell, .setVariable, .toggleVariable:
                 break
             }
@@ -395,7 +414,8 @@ extension Config {
             "action-set-var-on-up",
             "action-toggle-var-on-up",
             "action-hold-var-on-up",
-            "action-drag-scroll-on-up"
+            "action-drag-scroll-on-up",
+            "action-mouse-on-up"
         ]
         return onUpKeys.first { row[$0] != nil }
     }

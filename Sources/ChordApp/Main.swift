@@ -543,6 +543,8 @@ enum ChordApp {
                 actionDesc =
                     "drag-scroll → speed=\(spec.speed) axis=\(spec.axis.rawValue)"
                     + (spec.invert ? " inverted" : "")
+            case .mouse(let spec):
+                actionDesc = "mouse → hold \(spec.button.name) (max=\(spec.maxMs)ms)"
             }
             print("  \(b.name)\(lineTag)")
             print("    input:  \(b.inputRaw)")

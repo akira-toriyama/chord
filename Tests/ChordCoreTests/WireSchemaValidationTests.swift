@@ -64,6 +64,11 @@ import Testing
         input = "mouse.side1"
         action-drag-scroll = true
         action-drag-scroll-axis = "vertical"
+
+        [[bindings]]
+        name = "wire-mouse"
+        input = "mouse.side2"
+        action-mouse = "left"
         """
 
     @Test func emittedWireDocumentConformsToPublishedSchema() throws {
@@ -161,6 +166,16 @@ import Testing
         // re-derives them.
         #expect(dragSpec["invert"] as? Bool == false)
         #expect(dragSpec["max_ms"] as? Int == DragScrollSpec.defaultMaxMs)
+
+        // action kind "mouse" — the second nested-object action, and the
+        // one whose branch has to stay distinguishable from `drag-scroll`'s
+        // under `oneOf` (exactly one branch may match).
+        let mouse = try #require(byName["wire-mouse"], "mouse binding was dropped")
+        let mouseAction = try #require(mouse["action"] as? [String: Any])
+        #expect(mouseAction["kind"] as? String == "mouse")
+        let mouseSpec = try #require(mouseAction["mouse"] as? [String: Any])
+        #expect(mouseSpec["button"] as? String == "left")
+        #expect(mouseSpec["max_ms"] as? Int == MouseActionSpec.defaultMaxMs)
 
         // The whole config must parse clean — a stray warning would add a
         // dropped[] row and muddy the conformance walk.

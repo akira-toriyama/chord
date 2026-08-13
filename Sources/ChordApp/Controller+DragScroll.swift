@@ -61,7 +61,10 @@ nonisolated(unsafe) private var motionAvailable = false
 /// reason: hopping when we are already on main would only add a scheduling
 /// delay, and it would put the watchdog's effect out of reach of a
 /// synchronous test.
-private func onMain(_ body: @escaping @Sendable () -> Void) {
+///
+/// Internal, not file-private: `Controller+MouseButton.swift` holds the other
+/// duration-shaped action and needs exactly this hop for exactly this reason.
+func onMain(_ body: @escaping @Sendable () -> Void) {
     if Thread.isMainThread {
         body()
     } else {

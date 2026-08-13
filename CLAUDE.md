@@ -517,6 +517,71 @@ a duration**, which is where all its constraints come from.
   it is already receiving into one immediate effect; the moment two
   deltas must be compared, it belongs to wand.
 
+### `action-mouse` (chord 3.1.0+ — the held mouse button)
+
+`action-mouse = "left"` holds a real mouse button for the length of a
+press. Structurally the sibling of drag-scroll, so read that section
+first; what follows is only the deltas.
+
+- **A duration on purpose, not by accident.** A click-shaped action
+  (down and up in the same instant) is simpler and cannot drag — and
+  drag-and-drop, text selection and window dragging are most of what a
+  remapped button is for. So the key-down presses and the paired
+  release lifts, and the mode-with-a-lifetime discipline follows from
+  that.
+- **chord does not synthesise the drag.** It holds the button; the user
+  moves the pointer with real hardware. No motion source, no second
+  tap, nothing posted between the two edges — which is why this does
+  not cross [docs/non-goals.md](docs/non-goals.md) §7's "drag-and-drop
+  synthesis" line (that bullet now says so explicitly).
+- **Measured**: `NSEvent.pressedMouseButtons` follows a synthetic
+  button posted to `.cghidEventTap` — bit set while held, clear after
+  the up. That is the session-level state machine that also tags
+  physical motion as `*MouseDragged`, which is why holding the button
+  is enough. **Not measured**: the drag tagging itself (it needs
+  physical motion, which no API can stand in for). If a report ever
+  says the button holds but nothing drags, the fallback is to arm the
+  existing `MotionSource` for the span and post `*MouseDragged`
+  ourselves — do not build that speculatively.
+- **Ambient modifier flags**, unlike `action-keys`. An app reads
+  `NSEvent.modifierFlags` off the event, so a click posted with empty
+  flags is never a shift-click however hard the user is holding shift;
+  `postMouse` reads `CGEventSource.flagsState(.combinedSessionState)`.
+  It is also the only way the motivating case can express one at all —
+  a v-key carries no modifiers of its own. The cost is that a
+  modifier-bearing trigger (`cmd - x`) posts a cmd-click; documented,
+  and correct for something emulating a physical button.
+- **Click state is tracked** (`kCGMouseEventClickState`). macOS decides
+  "double click" from that field, so two independent single-click posts
+  are two single clicks and Finder never opens a folder. The run
+  continues while a down lands within the user's double-click interval
+  AND within 4pt of the previous one.
+- **The ledger is a dictionary, not a single slot.** Real hardware
+  holds several buttons at once. Keyed by trigger (same reason as
+  `pendingUps`); a button claimed by two triggers goes down once and up
+  when the LAST owner lets go — anything else posts an unpaired edge.
+- **A stuck button is worse than a stuck cursor pin**: every later
+  pointer movement becomes a drag, and there is no trigger left to
+  release. Same five exits, and `handleKeyUp` closes unconditionally
+  ahead of the pending-up lookup for the same reasons drag-scroll does.
+  `chord query --status` lists live holds under `mouse_hold` (always
+  present, `[]` when idle — an array's "nothing" is `[]`, unlike
+  `drag_scroll`'s omission).
+- **Canonical button names only** (`left` / `right` / `middle` /
+  `side1` / `side2` / `other5`–`other7`). `input`'s `mouse.back` /
+  `mouse.forward` are input-grammar conveniences, not second names —
+  `MouseButton.name` is the one table, shared with the wire schema's
+  `trigger.name`. Adding the aliases here would put two names on one
+  concept, which is what the glossary exists to prevent.
+- **Parse-time refusals** (all `mouse-parse-error`) mirror
+  drag-scroll's, and the mutual-exclusion sweep is derived from the
+  same descriptor. `parseMouseAction` runs second, right after
+  `parseDragScrollAction`, and both must stay ahead of every branch
+  that can return.
+- **Orphan tuning is a table walk now** (`actionTuningGroups` /
+  `rejectOrphanActionTuning`). A second copy of the same three lines is
+  how a tuning key silently does nothing.
+
 ### Configuration
 
 - **`config.toml` at the repo root is the source-of-truth

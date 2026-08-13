@@ -45,8 +45,145 @@ public enum ActionDispatcher {
             // and intercepts dragScroll before dispatch. A mode with a
             // lifetime has no meaning as a fire-and-forget dispatch.
             Log.debug("dispatch.dragScroll: \(name) (no-op — Controller owns the mode)")
+        case .mouse:
+            // And again: the Controller owns the held-button ledger, so it
+            // intercepts `.mouse` before dispatch. Firing a press here would
+            // be a press nothing is tracking — i.e. a button with no release.
+            Log.debug("dispatch.mouse: \(name) (no-op — Controller owns the button)")
         }
     }
+
+    // MARK: - Mouse buttons (`action-mouse`)
+
+    /// Post one edge of a held mouse button at the current cursor position.
+    ///
+    /// Three things this does that a bare `CGEvent(mouseEventSource:…)` would
+    /// not, each of which is the difference between "a click happened" and "a
+    /// click behaved like a click":
+    ///
+    /// * **Ambient modifier flags.** An app reads `NSEvent.modifierFlags` off
+    ///   the event, so a posted click with empty flags is never a shift-click
+    ///   however hard the user is holding shift. A physical button carries
+    ///   whatever is held at the instant it fires, so this reads the live
+    ///   session flag state and does the same. It matters most for the case
+    ///   that motivated the feature: a v-key trigger carries no modifiers of
+    ///   its own, so ambient is the *only* way shift-click / cmd-click can be
+    ///   expressed at all.
+    /// * **Click state.** macOS decides "double click" from
+    ///   `kCGMouseEventClickState` on the event, not from the app counting.
+    ///   Two independent single-click posts are two single clicks — Finder
+    ///   would never open a folder. [clickState] tracks the run.
+    /// * **Button number.** `CGMouseButton` only spells left / right /
+    ///   center, so buttons 3–7 are posted as `otherMouse*` with the number
+    ///   written into the field directly.
+    ///
+    /// Tagged with the same sentinel as [postKeys] so our own tap
+    /// short-circuits it instead of re-matching a `mouse.*` binding — without
+    /// which an `action-mouse = "side1"` bound to `mouse.side1` would recurse.
+    public static func postMouse(_ edge: MouseButtonEdge) {
+        let button = edge.button
+        let position = CGEvent(source: nil)?.location ?? .zero
+        let type = mouseEventType(button, down: edge.isDown)
+        guard
+            let event = CGEvent(
+                mouseEventSource: source,
+                mouseType: type,
+                mouseCursorPosition: position,
+                mouseButton: cgMouseButton(button))
+        else {
+            Log.line("dispatch.mouse: could not create \(type.rawValue) event")
+            return
+        }
+        // Buttons past center are all `otherMouse*`; the number is what
+        // distinguishes them, and CGMouseButton cannot spell it.
+        event.setIntegerValueField(
+            .mouseEventButtonNumber, value: Int64(button.rawValue))
+        event.flags = CGEventSource.flagsState(.combinedSessionState)
+        // Same count on the up as on the down — NSEvent.clickCount is read
+        // off both halves, and a mismatched pair reads as a torn click.
+        event.setIntegerValueField(
+            .mouseEventClickState, value: Int64(clickState(for: edge, at: position)))
+        event.setIntegerValueField(
+            .eventSourceUserData,
+            value: EventTap.syntheticUserData)
+        event.post(tap: .cghidEventTap)
+        Log.debug(
+            "dispatch.mouse: \(button.name) \(edge.isDown ? "down" : "up") "
+                + "at (\(Int(position.x)),\(Int(position.y)))")
+    }
+
+    private static func mouseEventType(
+        _ b: MouseButton, down: Bool
+    ) -> CGEventType {
+        switch b {
+        case .left: return down ? .leftMouseDown : .leftMouseUp
+        case .right: return down ? .rightMouseDown : .rightMouseUp
+        case .middle, .side1, .side2, .other5, .other6, .other7:
+            return down ? .otherMouseDown : .otherMouseUp
+        }
+    }
+
+    private static func cgMouseButton(_ b: MouseButton) -> CGMouseButton {
+        switch b {
+        case .left: return .left
+        case .right: return .right
+        // `.center` is a placeholder for every higher button — the real
+        // identity is the `mouseEventButtonNumber` field set by the caller.
+        case .middle, .side1, .side2, .other5, .other6, .other7: return .center
+        }
+    }
+
+    /// The most recent down per button, for the double/triple-click run.
+    /// Touched only from the tap thread and the watchdog's main-thread hop,
+    /// but both of those are "some thread" as far as the compiler is
+    /// concerned, hence the lock. The window is a dictionary read + write.
+    nonisolated(unsafe) private static var lastClick: [MouseButton: (at: Date, point: CGPoint, count: Int)] = [:]
+    private static let lastClickLock = NSLock()
+
+    /// How far the cursor may move between two downs and still count as a
+    /// repeat click. macOS's own threshold is not queryable; 4pt is the
+    /// conventional slop and is well inside the distance a hand shakes.
+    private static let clickSlop: CGFloat = 4
+
+    /// The `kCGMouseEventClickState` this edge carries. A down within the
+    /// user's double-click interval AND within [clickSlop] of the previous
+    /// one continues the run; anything else starts a new one at 1. An up
+    /// reports whatever its down did, so the pair agrees.
+    private static func clickState(
+        for edge: MouseButtonEdge, at point: CGPoint
+    ) -> Int {
+        lastClickLock.lock()
+        defer { lastClickLock.unlock() }
+        let button = edge.button
+        guard edge.isDown else {
+            return lastClick[button]?.count ?? 1
+        }
+        let now = Date()
+        var count = 1
+        if let prev = lastClick[button],
+            now.timeIntervalSince(prev.at) <= doubleClickInterval,
+            abs(point.x - prev.point.x) <= clickSlop,
+            abs(point.y - prev.point.y) <= clickSlop
+        {
+            count = prev.count + 1
+        }
+        lastClick[button] = (at: now, point: point, count: count)
+        return count
+    }
+
+    /// The user's double-click speed, read once. Read lazily rather than at
+    /// type-init so a daemon started before the login session is fully up
+    /// still gets the real value; a change in System Settings mid-session is
+    /// not picked up, which is the same staleness every other cached
+    /// preference in the daemon has.
+    private static let doubleClickInterval: TimeInterval = {
+        let stored = UserDefaults.standard.double(
+            forKey: "com.apple.mouse.doubleClickThreshold")
+        // 0 = the key was never written (a machine that has never changed
+        // the setting), which is not a valid interval — fall back to the
+        // macOS default rather than making every click a fresh run.
+        return stored > 0 ? stored : 0.5
+    }()
 
     /// Post one synthetic scroll event for a drag-scroll tick. Pixel units
     /// (not wheel clicks) so the scrolling tracks the pointer smoothly.

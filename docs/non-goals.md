@@ -229,7 +229,7 @@ draws on its own — fully separated, outside the daemon's responsibility.
 
 ## 7. Continuous pointer input (beyond drag-scroll)
 
-*(reviewed 2026-08-12)*
+*(reviewed 2026-08-13)*
 
 **Origin**: the `action-drag-scroll` design review — once chord can see
 the pointer move, the question is what else that opens the door to.
@@ -259,8 +259,18 @@ different program:
 - **Pointer-path bindings** (fire when the cursor enters a screen
   region, hot corners, edge swipes). Needs an absolute-position model
   chord does not have.
-- **Drag-and-drop synthesis** (press, move along a path, release) —
-  path-based by definition.
+- **Drag-and-drop synthesis** (chord presses, chord moves the pointer
+  along a path, chord releases) — path-based by definition, and the
+  path is the part chord will not author.
+
+  Not to be confused with `action-mouse` (chord 3.1.0+), which is
+  allowed and is the reason this bullet needed rewording: chord holds a
+  button down for the span of a trigger and the **user** moves the
+  pointer with real hardware. Every delta in that drag is theirs; chord
+  sees none of them, stores none of them, and posts nothing between the
+  two edges. A drag happens, but chord did not synthesise it — the same
+  distinction as holding a physical button versus recording a macro of
+  one.
 - **Motion-driven anything else** (pointer velocity as a modifier,
   acceleration curves, inertia / momentum scrolling). Momentum in
   particular would mean chord keeps posting scroll after the trigger is

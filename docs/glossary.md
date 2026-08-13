@@ -128,6 +128,7 @@ The **side effect** when a binding hits.
 | `.setVariable(name, value)` | write a state-var |
 | `.toggleVariable(name)` | flip a state-var 0↔1 (chord 0.9.0+) |
 | `.dragScroll(DragScrollSpec)` | open [drag-scroll](#drag-scroll) for the length of the press (chord 3.0.0+) |
+| `.mouse(MouseActionSpec)` | hold a [mouse-hold](#mouse-hold) button for the length of the press (chord 3.1.0+) |
 
 A binding holds one `action` plus **`extraDownActions[]`** (v0.4.0+ —
 `action-shell + action-keys` firing together).
@@ -294,6 +295,7 @@ tolerate unknowns).
 | `"set-variable"` | write a state-var (v2+) |
 | `"toggle-variable"` | flip a state-var 0↔1 (chord 0.9.0+, [action-toggle-var]) |
 | `"drag-scroll"` | pointer motion → scroll while held (chord 3.0.0+, `action-drag-scroll`); carries the nested `drag_scroll` object |
+| `"mouse"` | a real mouse button held while the trigger is (chord 3.1.0+, `action-mouse`); carries the nested `mouse` object |
 
 ### `modifier_sides`
 
@@ -321,6 +323,7 @@ strict-side: `"lcmd"`, `"rcmd"`, `"lopt"`, `"ropt"`, `"lctrl"`, `"rctrl"`, `"lsh
 | `"action-keys-parse-error"` | the `action-keys` string fails to parse |
 | `"action-keys-delay-parse-error"` | `action-keys-delay-ms` is not a positive integer |
 | `"drag-scroll-parse-error"` | an `action-drag-scroll*` key is malformed, combined with another action, or on a trigger with no paired release |
+| `"mouse-parse-error"` | an `action-mouse*` key names an unknown button, is combined with another action or `passthrough`, or is on a trigger with no paired release |
 | `"action-alias-non-string"` | an `[action-aliases]` value is non-string |
 | `"undefined-action-alias"` | `@name` is not in `[action-aliases]` |
 | `"input-alias-non-string"` | an `[input-aliases]` value is non-string |
@@ -593,6 +596,36 @@ Explicitly **not a gesture**: no path, shape, or history is examined (see
 - schema: `action.kind = "drag-scroll"` + the `drag_scroll` object (§3)
 - **Don't call it**: drag gesture, pan, grab-scroll (chord has exactly one
   spelling, and "gesture" is the thing this deliberately is not)
+
+### mouse-hold
+
+What `action-mouse = "left"` does (chord 3.1.0+): while the binding's
+trigger is **held**, a real mouse button is held down, and it goes up on the
+paired release. The second action with a **duration**, and a duration by
+design rather than by accident — a click that went down and up in the same
+instant could not drag, and drag-and-drop is most of what a remapped button
+is for. Same consequences as [drag-scroll](#drag-scroll): the Controller
+owns the ledger (the Adapter only knows how to post one edge), and triggers
+with no paired release are rejected at load.
+
+Buttons are named canonically (`left` / `right` / `middle` / `side1` /
+`side2` / `other5`–`other7`) — the `mouse.back` / `mouse.forward` spellings
+`input` accepts are input-grammar conveniences, not second names, and
+`action-mouse` does not take them. Several buttons may be held at once (the
+ledger is keyed by trigger); a button with two owners goes up when the last
+one lets go.
+
+A button the OS still believes is down turns every later pointer movement
+into a drag, which is worse than a stuck [cursor pin](#cursor-pin) because
+there is no trigger left to release. Hence five exits — the paired release,
+the `action-mouse-max-ms` watchdog, reload, `daemon --pause`, daemon stop —
+and `chord query --status` names every live hold under `mouse_hold`.
+
+- code: [Sources/ChordCore/MouseAction.swift](../Sources/ChordCore/MouseAction.swift)
+  `MouseActionSpec` / [Controller+MouseButton.swift](../Sources/ChordApp/Controller+MouseButton.swift)
+- schema: `action.kind = "mouse"` + the `mouse` object (§3)
+- **Don't call it**: click action, mouse-remap, button emulation (it is not
+  a click — a click has no duration — and "remap" is the input side's word)
 
 ### cursor pin
 

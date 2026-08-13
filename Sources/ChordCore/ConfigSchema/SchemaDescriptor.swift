@@ -90,7 +90,37 @@ public enum ChordConfigSchema {
                 "action-drag-scroll", .constTrue,
                 doc:
                     "While the trigger is held, pin the cursor and turn pointer motion into scrolling. Only `true` is meaningful; the mode ends on the paired release."
-            )
+            ),
+            // enumDocs are index-aligned to MouseButton.allCases — the same
+            // pin ConfigSchemaShapeTests puts on DragScrollAxis / RepeatStrategy.
+            SchemaField(
+                "action-mouse", .string,
+                doc:
+                    "Hold a real mouse button for as long as the trigger is held (drag-and-drop works). The button goes down on key-down and up on the paired release.",
+                enumDomain: MouseButton.allCases.map(\.name),
+                enumDocs: [
+                    "Primary (left) button.",
+                    "Secondary (right) button.",
+                    "Middle / wheel button.",
+                    "Side button 1 (commonly \"back\").",
+                    "Side button 2 (commonly \"forward\").",
+                    "Button 5.",
+                    "Button 6.",
+                    "Button 7."
+                ])
+        ]
+    }
+
+    /// The `action-mouse-*` tuning sibling. Kept out of [actionUnionFields]
+    /// for the same reason [dragScrollFields] is: it is not itself an action.
+    static func mouseFields() -> [SchemaField] {
+        [
+            SchemaField(
+                "action-mouse-max-ms", .integer,
+                doc:
+                    "Watchdog ceiling (ms, >0): release the button after this long no matter what, so a lost release edge cannot leave it stuck down.",
+                defaultInt: MouseActionSpec.defaultMaxMs,
+                exclusiveMinimum: 0)
         ]
     }
 
@@ -161,6 +191,10 @@ public enum ChordConfigSchema {
             SchemaField(
                 "action-drag-scroll-on-up", .constTrue,
                 doc: "Invalid — drag-scroll already ends on the paired release.",
+                rejected: true),
+            SchemaField(
+                "action-mouse-on-up", .string,
+                doc: "Invalid — action-mouse already releases on the paired up.",
                 rejected: true)
         ]
     }
@@ -241,6 +275,7 @@ public enum ChordConfigSchema {
             .dependency(key: "action-drag-scroll-axis", needs: "action-drag-scroll"),
             .dependency(key: "action-drag-scroll-invert", needs: "action-drag-scroll"),
             .dependency(key: "action-drag-scroll-max-ms", needs: "action-drag-scroll"),
+            .dependency(key: "action-mouse-max-ms", needs: "action-mouse"),
             .forbidsTogether(["hold-while", "hold-while-timeout"]),
             .forbidsTogether(["when-var", "when-vars"]),
             .forbidsTogether(["apps", "per-app"]),
@@ -303,6 +338,10 @@ public enum ChordConfigSchema {
             "`action-drag-scroll` owns the whole down/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord)."
         ),
         RuntimeConstraint(
+            [.mouseParseError],
+            "`action-mouse` owns the whole down/up span: it must be the row's only action-*, must not be combined with passthrough, needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord), and takes a canonical button name (left / right / middle / side1 / side2 / other5–7 — not the `back` / `forward` input spellings)."
+        ),
+        RuntimeConstraint(
             [.sequenceParseError],
             "A [[bindings]] trigger must not collide with a [[sequence]] prefix; a sequence `name` must not be `_seq_*`."
         )
@@ -323,7 +362,7 @@ public enum ChordConfigSchema {
                     doc:
                         "Trigger: `[MODIFIERS -] KEY`. Supports $input-aliases, side-aware L/R, scroll.up/down. e.g. `cmd + opt - f13`, `ctrl - scroll.up`, `$ULTRA - c`."
                 )
-            ] + actionUnionFields() + dragScrollFields() + onUpFields() + gateFields()
+            ] + actionUnionFields() + dragScrollFields() + mouseFields() + onUpFields() + gateFields()
                 + lifecycleFields()
                 + scopeFields(),
             required: ["input"],
@@ -341,7 +380,7 @@ public enum ChordConfigSchema {
             fields: [
                 SchemaField("bundle-id", .string, doc: "App this override applies to (bundle id)."),
                 SchemaField("input", .string, doc: "Optional per-app input override.")
-            ] + actionUnionFields() + dragScrollFields() + onUpFields() + gateFields()
+            ] + actionUnionFields() + dragScrollFields() + mouseFields() + onUpFields() + gateFields()
                 + lifecycleFields()
                 + scopeFields().filter { $0.key != "apps" },
             required: ["bundle-id"],
@@ -371,7 +410,7 @@ public enum ChordConfigSchema {
                 SchemaField(
                     "inputs", .stringArray,
                     doc: "Multiple triggers sharing one action. Mutually exclusive with input.")
-            ] + actionUnionFields() + dragScrollFields() + onUpFields() + gateFields()
+            ] + actionUnionFields() + dragScrollFields() + mouseFields() + onUpFields() + gateFields()
                 + lifecycleFields()
                 + scopeFields(),
             exclusions: [.oneOfRequired(["input", "inputs"])] + commonExclusions(),
@@ -407,7 +446,7 @@ public enum ChordConfigSchema {
             fields: [
                 nameField(),
                 SchemaField("input", .string, doc: "Child trigger fired after the prefix.")
-            ] + actionUnionFields() + dragScrollFields() + onUpFields() + gateFields()
+            ] + actionUnionFields() + dragScrollFields() + mouseFields() + onUpFields() + gateFields()
                 + lifecycleFields()
                 + scopeFields(),
             required: ["input"],

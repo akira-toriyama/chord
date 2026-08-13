@@ -47,6 +47,12 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
         /// one of those tuning keys appears with no `action-drag-scroll`
         /// to tune.
         case dragScrollParseError = "drag-scroll-parse-error"
+        /// `action-mouse` is malformed: an unknown button name, spelled with
+        /// the `-on-up` suffix, combined with another `action-*` or with
+        /// `passthrough`, given a trigger that has no paired release, given
+        /// an out-of-domain `-max-ms`, or that tuning key appears with no
+        /// `action-mouse` to tune.
+        case mouseParseError = "mouse-parse-error"
         /// `[action-aliases]` entry whose value isn't a string.
         /// (was `aliasNonString` / `alias-non-string` before the split)
         case actionAliasNonString = "action-alias-non-string"

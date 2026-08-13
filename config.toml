@@ -87,6 +87,9 @@ fn-auto-arrows = true
 #   action-drag-scroll = true                 — hold the trigger, mouse
 #                                                movement scrolls and the
 #                                                cursor stays pinned
+#   action-mouse    = "left"                  — hold a real mouse button
+#                                                for the length of the
+#                                                press (drag-and-drop works)
 #
 # Run shell AND post keys on the SAME press (Karabiner `to`-array
 # shape): declare both action-shell and action-keys on one binding.
@@ -207,7 +210,46 @@ fn-auto-arrows = true
 
 
 # =====================================================================
-# Pattern 2b — shell + keys on one press (Karabiner `to`-array style)
+# Pattern 2b — a mouse button as an ACTION (chord 3.1.0+)
+# =====================================================================
+# Mouse buttons used to be input-only. action-mouse emits one: the
+# key-down presses it, the paired release lifts it, and it stays down
+# for everything in between — which is what makes drag-and-drop, text
+# selection and window dragging work.
+#
+# [[bindings]]
+# name = "v-key → left click"
+# input = "TU_LL_F"
+# action-mouse = "left"
+#
+# Buttons: left | right | middle | side1 | side2 | other5 | other6 |
+# other7. (input also spells side1/side2 as mouse.back / mouse.forward;
+# action-mouse takes the canonical name only.)
+#
+# Modifiers you are physically holding ride along, the way they do on a
+# real button — hold shift and it is a shift-click. Note the flip side:
+# `input = "cmd - x"` posts a CMD-click, because cmd really is still
+# down. Use a modifier-free trigger if you want a plain click.
+#
+# [[bindings]]
+# name = "thumb button → middle click"
+# input = "mouse.side1"
+# action-mouse = "middle"
+# action-mouse-max-ms = 10000             # watchdog ceiling (default 30000)
+#
+# max-ms is a safety net, not a feature: if the release never arrives,
+# the button would stay down — and a button the OS thinks is held turns
+# every mouse movement into a drag. `chord daemon --reload` / `--pause`
+# and daemon shutdown also release it; `chord query --status` lists
+# every live hold under `mouse_hold`.
+#
+# Several buttons can be held at once. A row using action-mouse carries
+# no other action (one press, one owner) and needs a trigger with a real
+# release — scroll.* and bare modifier chords are refused at load.
+
+
+# =====================================================================
+# Pattern 2c — shell + keys on one press (Karabiner `to`-array style)
 # =====================================================================
 # Flash a facet overlay when navigating, without losing the nav key.
 # The shell runs first (fire-and-forget), then chord posts ctrl+→ so

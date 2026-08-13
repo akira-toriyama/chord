@@ -96,6 +96,31 @@ import Testing
         #expect(try object(live)["drag_scroll"] as? String == "grab")
     }
 
+    /// `mouse_hold` lists every button `action-mouse` is holding. Unlike
+    /// `drag_scroll` it is ALWAYS present — an array's "nothing" is `[]`,
+    /// and a consumer polling for a stuck button should be able to read
+    /// `.length` without first testing for the key. It carries the binding
+    /// name alongside the button because "something is dragging" and "this
+    /// binding is dragging" are different answers.
+    @Test func statusAlwaysCarriesTheMouseHoldList() throws {
+        let idle = QuerySchema.encode(
+            QuerySchema.StatusResponse(
+                queriedAt: "t", paused: false, axGranted: true,
+                version: "1", uptimeS: 0, configLoadedAt: nil))
+        #expect(try object(idle)["mouse_hold"] as? [Any] != nil)
+        #expect((try object(idle)["mouse_hold"] as? [Any])?.isEmpty == true)
+
+        let held = QuerySchema.encode(
+            QuerySchema.StatusResponse(
+                queriedAt: "t", paused: false, axGranted: true,
+                version: "1", uptimeS: 0, configLoadedAt: nil,
+                mouseHold: [QuerySchema.MouseHold(button: "left", binding: "thumb click")]))
+        let rows = try #require(try object(held)["mouse_hold"] as? [[String: Any]])
+        #expect(rows.count == 1)
+        #expect(rows[0]["button"] as? String == "left")
+        #expect(rows[0]["binding"] as? String == "thumb click")
+    }
+
     @Test func statusOmitsConfigLoadedAtWhenNil() throws {
         let data = QuerySchema.encode(
             QuerySchema.StatusResponse(

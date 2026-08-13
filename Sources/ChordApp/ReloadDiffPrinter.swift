@@ -260,6 +260,12 @@ extension ChordApp {
             return
                 "drag-scroll speed=\(d.speed) axis=\(d.axis) "
                 + "max=\(d.maxMs)ms\(invertTag)"
+        // Same reason again: the bare kind string would hide which BUTTON
+        // the row holds, so swapping left for right would diff as "no
+        // change".
+        case "mouse":
+            guard let m = action.mouse else { return action.kind }
+            return "mouse \(m.button) max=\(m.maxMs)ms"
         default: return action.kind
         }
     }
