@@ -30,6 +30,7 @@ jobs:
     # `contents: write` as overly broad once version-sync (read-only) exists.
     permissions:
       contents: write
+      pull-requests: read  # the walk reads GET /commits/{sha}/pulls and GET /pulls/{n}/commits
     uses: akira-toriyama/glyph/.github/workflows/release.yml@v7.0.0
     with:
       app: Chord
