@@ -17,12 +17,6 @@ Chord.app/
 Chord-dev.app/
 dist/
 
-# iconutil's input directory, rebuilt by every scripts/gen-icon.swift
-# run. The script's other outputs ARE tracked — AppIcon.appiconset/ and
-# chord.icns. package.sh and the Homebrew formula copy chord.icns out
-# of a checkout or a source tarball, where nothing runs the generator.
-assets/icon/chord.iconset/
-
 # Editor / OS noise
 .vscode/
 .idea/
