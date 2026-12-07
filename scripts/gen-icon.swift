@@ -1,16 +1,13 @@
 #!/usr/bin/env swift
 
-// Renders chord's app icon and writes every icon artifact. Run from the repo
-// root:
+// Renders chord's app icon and writes assets/icon/chord.icns, the one icon
+// file the repo tracks. package.sh copies it to
+// Chord.app/Contents/Resources/AppIcon.icns. Run from the repo root:
 //
 //     swift scripts/gen-icon.swift
 //
-// Tracked outputs:
-//   assets/icon/chord.icns           — package.sh copies it to
-//                                      Chord.app/Contents/Resources/AppIcon.icns
-//   assets/icon/AppIcon.appiconset/  — the same ten PNGs + Contents.json
-// Untracked intermediate (.gitignore):
-//   assets/icon/chord.iconset/       — iconutil's input, rebuilt on every run
+// The ten PNGs iconutil packs go to a temporary directory, never into the
+// checkout.
 //
 // Each PNG is drawn into a bitmap context of exactly its pixel size, in sRGB.
 // Do not draw through NSImage.lockFocus: it renders at the main display's
@@ -29,10 +26,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-let outDir = "assets/icon"
-let appiconset = "\(outDir)/AppIcon.appiconset"
-let iconset = "\(outDir)/chord.iconset"
-let icns = "\(outDir)/chord.icns"
+let icns = "assets/icon/chord.icns"
 
 func fail(_ message: String) -> Never {
     fputs("gen-icon: \(message)\n", stderr)
@@ -40,10 +34,10 @@ func fail(_ message: String) -> Never {
 }
 
 let fm = FileManager.default
-// The mirror at the end copies every file the iconset holds, so the iconset
-// must hold this run's PNGs and nothing else.
-try? fm.removeItem(atPath: iconset)
-try fm.createDirectory(atPath: appiconset, withIntermediateDirectories: true)
+let workDir = fm.temporaryDirectory
+    .appendingPathComponent("chord-gen-icon-\(UUID().uuidString)")
+// iconutil accepts only an input directory named *.iconset.
+let iconset = workDir.appendingPathComponent("chord.iconset").path
 try fm.createDirectory(atPath: iconset, withIntermediateDirectories: true)
 
 guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else {
@@ -161,36 +155,6 @@ for slot in slots {
     writePNG(renderIcon(pixels: slot.pixels), path: "\(iconset)/\(slot.name)")
 }
 
-// Mirror the iconset to the appiconset directory (Xcode asset
-// catalog format) and write Contents.json.
-let appiconJSON: [String: Any] = [
-    "images": [
-        ["size": "16x16",   "idiom": "mac", "filename": "icon_16x16.png",     "scale": "1x"],
-        ["size": "16x16",   "idiom": "mac", "filename": "icon_16x16@2x.png",  "scale": "2x"],
-        ["size": "32x32",   "idiom": "mac", "filename": "icon_32x32.png",     "scale": "1x"],
-        ["size": "32x32",   "idiom": "mac", "filename": "icon_32x32@2x.png",  "scale": "2x"],
-        ["size": "128x128", "idiom": "mac", "filename": "icon_128x128.png",   "scale": "1x"],
-        ["size": "128x128", "idiom": "mac", "filename": "icon_128x128@2x.png","scale": "2x"],
-        ["size": "256x256", "idiom": "mac", "filename": "icon_256x256.png",   "scale": "1x"],
-        ["size": "256x256", "idiom": "mac", "filename": "icon_256x256@2x.png","scale": "2x"],
-        ["size": "512x512", "idiom": "mac", "filename": "icon_512x512.png",   "scale": "1x"],
-        ["size": "512x512", "idiom": "mac", "filename": "icon_512x512@2x.png","scale": "2x"],
-    ],
-    "info": ["version": 1, "author": "chord"],
-]
-// .sortedKeys: without it the key order differs from run to run, and every
-// run rewrites the tracked file.
-let json = try JSONSerialization.data(
-    withJSONObject: appiconJSON, options: [.prettyPrinted, .sortedKeys])
-try json.write(to: URL(fileURLWithPath: "\(appiconset)/Contents.json"))
-
-for f in try fm.contentsOfDirectory(atPath: iconset) {
-    let src = "\(iconset)/\(f)"
-    let dst = "\(appiconset)/\(f)"
-    try? fm.removeItem(atPath: dst)
-    try fm.copyItem(atPath: src, toPath: dst)
-}
-
 let iconutil = Process()
 iconutil.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 iconutil.arguments = ["-c", "icns", iconset, "-o", icns]
@@ -200,4 +164,6 @@ guard iconutil.terminationStatus == 0 else {
     fail("iconutil exited \(iconutil.terminationStatus)")
 }
 
-print("wrote \(icns) and \(appiconset)/")
+try fm.removeItem(at: workDir)
+
+print("wrote \(icns)")
