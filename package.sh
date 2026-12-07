@@ -48,6 +48,21 @@ if [[ -f assets/icon/chord.icns ]]; then
   cp assets/icon/chord.icns "$bundle/Contents/Resources/AppIcon.icns"
 fi
 
+# SwiftPM resource bundles. chord links no target with resources today,
+# so the build produces none and this loop copies nothing; it is here for
+# when a sill product that carries them (ThemeKit's SVG icons) gets
+# linked. Without the bundle in the app, the first lookup ends in the
+# fatalError of SwiftPM's generated Bundle.module accessor. sill looks in
+# the sealed Contents/Resources first; the app root is no option —
+# codesign rejects unsealed contents there. Must precede codesign so the
+# seal covers the bundle. bash leaves an unmatched glob as the literal
+# pattern, hence the -e test.
+for b in .build/release/*.bundle; do
+  if [[ -e "$b" ]]; then
+    ditto "$b" "$bundle/Contents/Resources/$(basename "$b")"
+  fi
+done
+
 # Sign with the persistent self-signed identity if it exists. The
 # identity is written to .signing-id by setup-signing-cert.sh.
 # (`find-identity -p codesigning` lists *trusted* identities only;
