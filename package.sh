@@ -48,20 +48,15 @@ if [[ -f assets/icon/chord.icns ]]; then
   cp assets/icon/chord.icns "$bundle/Contents/Resources/AppIcon.icns"
 fi
 
-# SwiftPM resource bundles. chord links no target with resources today,
-# so the build produces none and this loop copies nothing; it is here for
-# when a sill product that carries them (ThemeKit's SVG icons) gets
-# linked. Without the bundle in the app, the first lookup ends in the
-# fatalError of SwiftPM's generated Bundle.module accessor. sill looks in
-# the sealed Contents/Resources first; the app root is no option —
-# codesign rejects unsealed contents there. Must precede codesign so the
-# seal covers the bundle. bash leaves an unmatched glob as the literal
-# pattern, hence the -e test.
-for b in .build/release/*.bundle; do
-  if [[ -e "$b" ]]; then
-    ditto "$b" "$bundle/Contents/Resources/$(basename "$b")"
-  fi
-done
+# No SwiftPM resource bundle goes into the app: chord's build produces
+# none, and since sill 9.0.0 no sill target carries resources. Don't copy
+# .build/release/*.bundle here. SwiftPM leaves a bundle that an earlier
+# build produced in the build dir, and CI restores that dir from its
+# cache: that glob put sill 8.9.2's sill_ThemeKit.bundle into the v8.0.0
+# draft's Facet.zip (facet#501, 2026-12-09). If a dependency ships a
+# bundle again, copy that one by name into Contents/Resources before
+# codesign (the app root is no option: codesign rejects unsealed contents
+# there).
 
 # Sign with the persistent self-signed identity if it exists. The
 # identity is written to .signing-id by setup-signing-cert.sh.

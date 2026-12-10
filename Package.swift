@@ -82,22 +82,24 @@ let package = Package(
         // `.value` arity + the D0 verbatim-value path (a `-`-leading arg
         // after `--limit` is a value, not a flag).
         //
-        // Floor 8.8.4, COUPLED to the toml-edit floor above (sill >= 8.1.0
+        // Floor 9.0.0, COUPLED to the toml-edit floor above (sill >= 8.1.0
         // requires toml-edit 3.x — the two only resolve together).
         //
         // chord consumes CLIKit and ConfigSchema and NOTHING theme-shaped,
-        // which is why crossing sill 2 through 8 costs nothing here: every
+        // which is why crossing sill 2 through 9 costs nothing here: every
         // one of those majors, and the 8.1..8.8 minors, landed in the
         // theming surface (macOS floor, ThemeKitUI reshape, typed theme
         // catalog, ambient SwiftUI widgets, SwiftUI-native Themed*Views,
-        // ThemedListStyle's capability gating, widget look). No API was
-        // removed from either module chord takes.
+        // ThemedListStyle's capability gating, widget look; 9.0.0 moved
+        // ThemeKit's icons out of a resource bundle into source). No API was
+        // removed from either module chord takes, and from 8.8.4 to 9.0.0
+        // no file of either module changed.
         // Measured, not assumed — `swift build` is clean with zero source
         // changes and `chord config --emit-schema` is byte-identical to the
         // committed schema, because chord's schema enumerates no theme names.
         // Package.resolved locks the exact commit.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "8.9.0")),
+                 .upToNextMinor(from: "9.0.0")),
     ],
     targets: [
         .target(
