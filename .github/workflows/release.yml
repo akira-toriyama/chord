@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: read  # the walk reads GET /commits/{sha}/pulls and GET /pulls/{n}/commits
-    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.0.0
+    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.0.1
     with:
       app: Chord
       # chord is yabai-style: `chord config --validate` is the post-build smoke.
