@@ -301,7 +301,7 @@ private func chordDaemonMayRun() -> Bool {
             ["query", "--status"], ["query", "--vars"], ["query", "--loaded-bindings"],
             // A well-formed `--limit` gets past the handler's check: the only
             // failure left is the missing daemon, never a usage error.
-            ["query", "--recent-fires", "--limit", "10"],
+            ["query", "--recent-fires", "--limit", "10"]
         ]
         for argv in argvs {
             #expect(run(argv) == refused, "\(argv)")

@@ -244,7 +244,8 @@ enum ChordApp {
         if let refused = link.requireRunning() { return refused }
         guard let reply = Control.query(QuerySchema.Request(endpoint: endpoint, limit: limit))
         else {
-            return .fail(1, "chord: the daemon is running but did not answer on \(QuerySchema.socketPath)")
+            return .fail(
+                1, "chord: the daemon is running but did not answer on \(QuerySchema.socketPath)")
         }
         // The daemon's reply already ends with a newline.
         return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: reply)
