@@ -1,6 +1,7 @@
 import AppKit
 import ChordAdapterMacOS
 import ChordCore
+import FileWatch
 import Foundation
 
 /// Orchestrates the daemon. Owns the EventSource, the latest
@@ -24,7 +25,7 @@ public final class Controller {
     private var matcher: Matcher
     private var config: ChordConfig
     private var observers: [NSObjectProtocol] = []
-    private var configWatcher: DispatchSourceFileSystemObject?
+    private var configWatcher: FileWatcher?
     /// Accept source for the read-only `chord query --…` socket.
     /// Internal (not private) so the QueryServer extension can install
     /// + tear it down; nil when the query API is disabled (bind failure).
@@ -43,6 +44,9 @@ public final class Controller {
 
     public func start() throws {
         publishStartMeta()
+        // Armed BEFORE the first load: the watcher's baseline is the file as
+        // it is now, so a save landing between the two is a reload, not lost.
+        installConfigWatcher()
         loadConfig(reason: "startup")
         FrontmostTracker.shared.start()
         InputSourceTracker.shared.start()
@@ -55,7 +59,6 @@ public final class Controller {
         }
 
         installControlIPC()
-        installConfigWatcher()
         installQueryServer()
         Control.writeStatus("started bindings=\(matcher.bindings.count)")
     }
@@ -69,7 +72,7 @@ public final class Controller {
             DistributedNotificationCenter.default().removeObserver(o)
         }
         observers.removeAll()
-        configWatcher?.cancel()
+        configWatcher?.stop()
         configWatcher = nil
         teardownQueryServer()
         Control.writeStatus("stopped")
@@ -92,9 +95,9 @@ public final class Controller {
         // cleanup path and never reaches the matcher.
         switch event.kind {
         case .modifiersChanged:
-            Log.debug("flagsChanged: mods=0x\(String(event.modifiers.rawValue, radix: 16))")
+            log.debug("flagsChanged: mods=0x\(String(event.modifiers.rawValue, radix: 16))")
             for name in variableStore.clearStale(currentMods: event.modifiers) {
-                Log.debug("state: clear \(name) (hold-while released)")
+                log.debug("state: clear \(name) (hold-while released)")
             }
             fireModifierOnlyBindings(
                 currentMods: event.modifiers,
@@ -102,7 +105,7 @@ public final class Controller {
             emitWatch(event: event, outcome: "passthrough (modifiers-only event)")
             return .passthrough
         case .up:
-            Log.debug(
+            log.debug(
                 "up: trigger=\(event.trigger) mods=0x\(String(event.modifiers.rawValue, radix: 16))"
             )
             let outcome = handleKeyUp(trigger: event.trigger)
@@ -113,7 +116,7 @@ public final class Controller {
                     : "passthrough (no pending up)")
             return outcome
         case .down:
-            Log.debug(
+            log.debug(
                 "down: trigger=\(event.trigger) mods=0x\(String(event.modifiers.rawValue, radix: 16))"
             )
             break
@@ -177,7 +180,7 @@ public final class Controller {
             switch binding.action {
             case .setVariable(let name, let value):
                 applyAction(binding.action, for: binding)
-                Log.debug(
+                log.debug(
                     "state: set \(name)=\(value) " + "via '\(binding.name)'" + lifecycleTag(binding)
                 )
             case .toggleVariable(let name):
@@ -185,7 +188,7 @@ public final class Controller {
                 // value collapses to 0, matching the documented contract. The
                 // live store is the source of truth, not the per-event snapshot.
                 let (current, next) = applyAction(binding.action, for: binding) ?? (0, 0)
-                Log.debug("state: toggle \(name) \(current)→\(next) " + "via '\(binding.name)'")
+                log.debug("state: toggle \(name) \(current)→\(next) " + "via '\(binding.name)'")
             case .dragScroll(let spec):
                 // The mode's owner is the Controller (it holds the
                 // MotionSource), same as the state-mutating cases above.
@@ -280,7 +283,7 @@ public final class Controller {
         let mods = String(event.modifiers.rawValue, radix: 16)
         let app = event.frontmostBundleID ?? "?"
         let isrc = event.inputSourceID.map { ", input-source=\($0)" } ?? ""
-        Log.watch(
+        WatchLog.append(
             "event(\(kind), trigger=\(event.trigger), "
                 + "mods=0x\(mods), app=\(app)\(isrc)) → \(outcome)")
     }
@@ -325,7 +328,7 @@ public final class Controller {
             // so the only thing left here is the on-up log line.
             applyAction(onUp, for: binding)
             if case .setVariable(let name, let value) = onUp {
-                Log.debug("state: set \(name)=\(value) " + "via '\(binding.name)' (on-up)")
+                log.debug("state: set \(name)=\(value) " + "via '\(binding.name)' (on-up)")
             }
         }
         return .consume
@@ -385,12 +388,12 @@ public final class Controller {
             switch edge {
             case .entered:
                 applyAction(b.action, for: b)
-                Log.debug("modifiers-only entry: '\(b.name)'")
+                log.debug("modifiers-only entry: '\(b.name)'")
             case .exited:
                 // modifierTransitions only emits `.exited` when onUp exists.
                 guard let onUp = b.onUpAction else { continue }
                 applyAction(onUp, for: b)
-                Log.debug("modifiers-only exit: '\(b.name)' (onUp)")
+                log.debug("modifiers-only exit: '\(b.name)' (onUp)")
             }
         }
     }
@@ -444,7 +447,7 @@ public final class Controller {
             // release (`-on-up`, and a `.modifiersOnly` trigger). Logged
             // rather than started, because a mode opened here would have
             // no edge that could ever close it.
-            Log.debug("drag-scroll: ignored on a path with no paired release")
+            log.debug("drag-scroll: ignored on a path with no paired release")
         case .keys, .shell, .noop:
             var b = binding
             b.action = action
@@ -506,7 +509,7 @@ public final class Controller {
         batteryWatch = watch
         batteryLock.unlock()
         guard crossed else { return }
-        Log.line(
+        log.line(
             "battery: source=\(source) at \(level)% ≤ \(watch.tracker.threshold)% — "
                 + "running action-shell")
         ActionDispatcher.dispatchShell(
@@ -533,7 +536,7 @@ public final class Controller {
         }
         batteryLock.unlock()
         if let battery {
-            Log.line(
+            log.line(
                 "battery: watching — threshold=\(battery.threshold)%, re-arms at "
                     + "\(battery.threshold + BatteryThresholdTracker.rearmMargin)%")
         }
@@ -576,7 +579,7 @@ public final class Controller {
         // never reach the release that closes the mode.
         if value { stopDragScroll(trigger: nil, reason: "paused") }
         let status = value ? "paused" : "resumed"
-        Log.line("control: \(status)")
+        log.line("control: \(status)")
         Control.writeStatus("\(status) bindings=\(matcher.bindings.count)")
     }
 
@@ -600,7 +603,7 @@ public final class Controller {
     private func loadConfig(reason: String) {
         do {
             let result = try Config.load()
-            for w in result.warnings { Log.line("config: \(w.message)") }
+            for w in result.warnings { log.line("config: \(w.message)") }
             self.config = result.config
             self.matcher = Matcher(
                 bindings: result.config.bindings,
@@ -623,7 +626,7 @@ public final class Controller {
             let hint =
                 (result.droppedBindings > 0 || result.warnings.count > 0)
                 ? " (run config --validate --strict for details)" : ""
-            Log.line(
+            log.line(
                 "config \(reason): \(matcher.bindings.count) bindings, "
                     + "\(matcher.fallbacks.count) fallbacks, "
                     + "\(result.config.actionAliases.count) action-aliases, "
@@ -645,7 +648,7 @@ public final class Controller {
             // config never adds a high-rate tap to the session.
             maybeStartMotionSource()
         } catch {
-            Log.line("config \(reason) error: \(error)")
+            log.line("config \(reason) error: \(error)")
         }
     }
 
@@ -680,7 +683,7 @@ public final class Controller {
                     weakSelf.value?.handleBattery(source: source, level: level)
                 })
         } catch {
-            Log.line(
+            log.line(
                 "vkey: Input Monitoring unavailable — \(error). Vendor-HID "
                     + "keys and the [battery] watch disabled (grant chord under "
                     + "System Settings → Privacy & Security → Input Monitoring, "
@@ -720,7 +723,7 @@ public final class Controller {
             // refuse opening a mode nothing is behind, so the trigger stays
             // a normal key instead of being swallowed by an inert action.
             setMotionAvailable(false)
-            Log.line(
+            log.line(
                 "motion: capture unavailable — \(error). action-drag-scroll "
                     + "bindings are inert. Daemon continues.")
         }
@@ -735,7 +738,7 @@ public final class Controller {
                     fileURLWithPath:
                         BindingsSchema.snapshotPath))
         } catch {
-            Log.line("snapshot: write failed — \(error)")
+            log.line("snapshot: write failed — \(error)")
         }
     }
 
@@ -775,65 +778,20 @@ public final class Controller {
             })
     }
 
+    /// Config auto-reload: sill's `FileWatcher` follows the config PATH
+    /// (not the inode) through in-place writes, atomic saves, delete and
+    /// re-create, and waits for a config — or a `~/.config/chord/` — that
+    /// does not exist yet, so a daemon started before the first
+    /// `curl … config.toml` still picks it up. One `reload()` per save,
+    /// after its 150 ms burst settles (trailing debounce, so an in-place
+    /// save is never read half-written). Nothing is created on disk.
     private func installConfigWatcher() {
-        let path = ChordConfig.path
-
-        if let src = makeFileWatcher(path: path) {
-            self.configWatcher = src
-            return
-        }
-
-        // File doesn't exist yet — watch the parent directory so we
-        // can attach the file watcher the moment the user creates
-        // it (e.g. first `cp config.toml ~/.config/chord/`). Without
-        // this, a daemon launched before the config exists would
-        // never auto-reload.
-        let dir = (path as NSString).deletingLastPathComponent
-        // Make the directory itself so the parent open succeeds for
-        // a brand-new install. Ignore errors — if it really can't
-        // be created the daemon still runs (just without auto-reload).
-        try? FileManager.default.createDirectory(
-            atPath: dir, withIntermediateDirectories: true)
-        let dirFD = open(dir, O_EVTONLY)
-        guard dirFD != -1 else {
-            Log.line("config: cannot watch \(dir) — auto-reload disabled")
-            return
-        }
-        let dirSrc = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: dirFD, eventMask: [.write, .rename],
-            queue: .main)
-        dirSrc.setEventHandler { [weak self] in
-            // A file landed in the directory. If it's our config,
-            // swap to the file-level watcher.
-            if FileManager.default.fileExists(atPath: path) {
-                dirSrc.cancel()
-                Task { @MainActor in
-                    self?.reload()
-                    self?.installConfigWatcher()
-                }
-            }
-        }
-        dirSrc.setCancelHandler { close(dirFD) }
-        dirSrc.resume()
-        self.configWatcher = dirSrc
-    }
-
-    private func makeFileWatcher(path: String) -> DispatchSourceFileSystemObject? {
-        let fd = open(path, O_EVTONLY)
-        guard fd != -1 else { return nil }
-        let src = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd, eventMask: [.write, .rename, .delete],
-            queue: .main)
-        src.setEventHandler { [weak self] in
-            Task { @MainActor in self?.reload() }
-            // Atomic-save (vim, most editors) replaces the inode;
-            // close + re-arm so we keep tracking after a rename.
-            src.cancel()
-            self?.installConfigWatcher()
-        }
-        src.setCancelHandler { close(fd) }
-        src.resume()
-        return src
+        let watcher = FileWatcher(
+            path: ChordConfig.path,
+            trace: { log.line("config-watch: \($0)") },
+            onChange: { [weak self] in self?.reload() })
+        watcher.start()
+        configWatcher = watcher
     }
 }
 

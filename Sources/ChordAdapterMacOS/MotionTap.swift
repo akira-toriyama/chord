@@ -56,7 +56,7 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
         handler: @escaping @Sendable (MotionDelta) -> Void
     ) throws {
         if tap != nil {
-            Log.line("motion-tap: already installed")
+            log.line("motion-tap: already installed")
             return
         }
         self.handler = handler
@@ -83,7 +83,7 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
                 userInfo: info
             )
         else {
-            Log.line("motion-tap: tapCreate failed — Accessibility not granted?")
+            log.line("motion-tap: tapCreate failed — Accessibility not granted?")
             throw EventTapError.tapCreateFailed
         }
 
@@ -94,7 +94,7 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
         CGEvent.tapEnable(tap: port, enable: false)
         self.tap = port
         self.runLoopSource = src
-        Log.line("motion-tap: installed, disarmed (mask=0x\(String(mask, radix: 16)))")
+        log.line("motion-tap: installed, disarmed (mask=0x\(String(mask, radix: 16)))")
     }
 
     @MainActor
@@ -106,7 +106,7 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
         tap = nil
         runLoopSource = nil
         handler = nil
-        Log.line("motion-tap: stopped")
+        log.line("motion-tap: stopped")
     }
 
     public nonisolated func setCapturing(_ on: Bool) {
@@ -132,14 +132,14 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
             // here until the mode ends.
             anchor = CGEvent(source: nil)?.location
             CGEvent.tapEnable(tap: port, enable: true)
-            Log.debug("motion-tap: armed (anchor=\(anchor.map(String.init(describing:)) ?? "?"))")
+            log.debug("motion-tap: armed (anchor=\(anchor.map(String.init(describing:)) ?? "?"))")
         } else {
             CGEvent.tapEnable(tap: port, enable: false)
             anchor = nil
             // Debug, like its `armed` counterpart: the user-visible event
             // is the Controller's `drag-scroll: stop` line one layer up,
             // and this fires on every drag.
-            Log.debug("motion-tap: disarmed")
+            log.debug("motion-tap: disarmed")
         }
     }
 
@@ -155,7 +155,7 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
             // that would restart a mode the user just ended.
             if me.capturing, let port = me.tap {
                 CGEvent.tapEnable(tap: port, enable: true)
-                Log.line("motion-tap: re-enabled after \(type.rawValue)")
+                log.line("motion-tap: re-enabled after \(type.rawValue)")
             }
             return Unmanaged.passUnretained(event)
         }
@@ -171,7 +171,7 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
         }
         let dx = event.getIntegerValueField(.mouseEventDeltaX)
         let dy = event.getIntegerValueField(.mouseEventDeltaY)
-        // No per-event Log.debug here on purpose: this fires ~96×/s while
+        // No per-event log.debug here on purpose: this fires ~96×/s while
         // armed, which is the one place the gated-logging cost is real.
         handler(MotionDelta(dx: Double(dx), dy: Double(dy)))
         return nil

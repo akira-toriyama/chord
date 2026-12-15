@@ -538,7 +538,7 @@ regress.
   are (re)set on every `start()` — the Controller calls it on every
   config load — so a `[battery]` table added by a reload after the
   source was installed for v-keys still gets its sink. Every level is
-  `Log.line`d (not debug-gated): it changes a few times an hour and the
+  `log.line`d (not debug-gated): it changes a few times an hour and the
   log is the only place the levels are visible.
 - **The decision is `BatteryThresholdTracker` (ChordCore, pure,
   tested).** One announcement per source per discharge: latch on the
@@ -661,17 +661,28 @@ regress.
 
 ### Logging
 
-- **`Log` lives in `ChordCore`** so both the Adapter and App
-  modules can call it without crossing layer rules. Two
-  functions: `Log.line` (always on) and `Log.debug` (gated by
-  `debugMode`, set from the `CHORD_DEBUG` env var at startup —
-  run.sh sets it; brew / raw launch stays quiet).
-- **Both write to `/tmp/chord.log`**; `CHORD_DEBUG` also mirrors to
-  stderr so foreground users see events live.
-- **Use `Log.debug` liberally** in EventTap / dispatch hot paths.
-  It costs one bool check when disabled. Skip per-mouseMoved
-  logging if such a tap ever gets added — that fires too often
-  even with the gate.
+- **The logger is sill's `LogKit`** — chord holds no logger of its
+  own. The process-wide `log` (`Log(app: "chord")`) is declared in
+  [Sources/ChordCore/Logging.swift](Sources/ChordCore/Logging.swift)
+  so the Adapter and App modules reach it without crossing layer
+  rules. Two levels: `log.line` (always on) and `log.debug` (only
+  while `CHORD_DEBUG` is set — presence is the signal, read once at
+  launch; run.sh sets it, a brew / raw launch stays quiet).
+- **Both write to `/tmp/chord.log`**; with `CHORD_DEBUG` both also
+  mirror to stderr so foreground users see events live. The file is
+  held open `O_APPEND`, so the daemon and a CLI client interleave
+  whole lines, and an `rm /tmp/chord.log` under a running daemon is
+  recreated on the next line. A logging change that every app would
+  want goes to sill, not here.
+- **Use `log.debug` liberally** in EventTap / dispatch hot paths.
+  It costs one bool check when disabled (the message is an
+  autoclosure, never built). Skip per-mouseMoved logging — the
+  drag-scroll motion tap fires ~96×/s, too often even with the gate.
+- **`WatchLog` is chord's own channel, not a log level**
+  ([Sources/ChordCore/WatchLog.swift](Sources/ChordCore/WatchLog.swift)):
+  the per-event stream `daemon --watch` tails. The file's existence is
+  the subscription, so it must never be created by the daemon — which
+  is exactly what LogKit's logger does. Don't fold it into `log`.
 
 ### Debugging — how Claude Code observes a running daemon
 
@@ -680,7 +691,7 @@ The agent cannot "look at the screen" to see what it's doing — so
 the daemon is built to be debuggable entirely from the terminal.
 
 1. **Run in the foreground with `CHORD_DEBUG=1`** so events stream live:
-   `CHORD_DEBUG=1 .build/debug/chord`. This sets `debugMode = true` and
+   `CHORD_DEBUG=1 .build/debug/chord`. This turns `log.debug` on and
    mirrors every log line to stderr in addition to `/tmp/chord.log`.
 2. **Tail the log** from a second shell: `tail -f /tmp/chord.log`.
    This is the single source of observability — there is nothing
@@ -855,11 +866,17 @@ stray instances before relaunching.
   **control** (reload / quit / pause) is write-only DNC; the **one scalar
   status line** is the status file; **structured reads** are the query
   socket. Don't collapse them, and don't add a fourth.
-- **Config auto-reload**: a `DispatchSource` vnode source on
-  [ChordConfig.path](Sources/ChordCore/Models.swift) re-arms on
-  the atomic-save rename / delete and calls `controller.reload()`
-  on edit. `daemon --reload` is now just the manual trigger for the same
-  path.
+- **Config auto-reload**: sill's `FileWatcher` (the `FileWatch`
+  product) on [ChordConfig.path](Sources/ChordCore/Models.swift),
+  owned by the Controller (`installConfigWatcher`). It follows the
+  path, not the inode: an in-place write, an atomic save, a delete and
+  a re-create each end in one `controller.reload()` once the burst
+  has been quiet for 150 ms (trailing only — a leading edge would read
+  an in-place save half-written). A missing config, or a missing
+  `~/.config/chord/`, is waited for without creating anything. Its
+  state transitions go to `/tmp/chord.log` as `config-watch: …`. It is
+  armed before the startup load so a save between the two is not lost.
+  `daemon --reload` is the manual trigger for the same path.
 
 ## Conventions
 
@@ -1165,12 +1182,13 @@ target wiring: [Package.swift](Package.swift) is the truth.
 - **[sill](https://github.com/akira-toriyama/sill)** — shared theming / CLI
   foundation; design →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md).
-  chord is headless, so it consumes no theming — only `CLIKit` (the CLI
-  tokenizer) and `ConfigSchema` (the descriptor types + the Draft-07
-  lowering behind `config --emit-schema`). Those two products are what
-  [Package.swift](Package.swift) declares, and the only sill modules any
-  `import` in `Sources/` names — which is why sill's theming majors cross
-  for free here.
+  chord is headless, so it consumes no theming — only pure atoms:
+  `CLIKit` (the CLI grammar), `ConfigSchema` (the descriptor types + the
+  Draft-07 lowering behind `config --emit-schema`), `LogKit` (the process
+  logger) and `FileWatch` (the config auto-reload watcher). Those four
+  products are what [Package.swift](Package.swift) declares, and the only
+  sill modules any `import` in `Sources/` names — which is why sill's
+  theming majors cross for free here.
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —
   the family's only TOML implementation (the `Toml` module, a Swift
   toml_edit). chord uses it to parse config.toml.

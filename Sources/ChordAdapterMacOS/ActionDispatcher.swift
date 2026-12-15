@@ -19,12 +19,12 @@ public enum ActionDispatcher {
     public static func dispatch(action: Action, name: String) {
         switch action {
         case .noop:
-            Log.debug("dispatch.noop: \(name)")
+            log.debug("dispatch.noop: \(name)")
         case .keys(let mods, let code):
-            Log.debug("dispatch.keys: \(name) → " + "mods=\(mods.rawValue) code=\(code)")
+            log.debug("dispatch.keys: \(name) → " + "mods=\(mods.rawValue) code=\(code)")
             postKeys(modifiers: mods, code: code)
         case .shell(let cmd):
-            Log.debug("dispatch.shell: \(name) → \(cmd)")
+            log.debug("dispatch.shell: \(name) → \(cmd)")
             Task.detached(priority: .userInitiated) {
                 ActionDispatcher.runShell(cmd, name: name)
             }
@@ -35,16 +35,16 @@ public enum ActionDispatcher {
             // model). The Controller intercepts setVariable before
             // calling dispatch, so reaching here is a no-op safety
             // net for tests that exercise the dispatcher directly.
-            Log.debug("dispatch.setVariable: \(name) → \(varName)=\(value)")
+            log.debug("dispatch.setVariable: \(name) → \(varName)=\(value)")
         case .toggleVariable(let varName):
             // Same safety net as setVariable — Controller owns the
             // store and intercepts toggleVariable before dispatch.
-            Log.debug("dispatch.toggleVariable: \(name) → \(varName)")
+            log.debug("dispatch.toggleVariable: \(name) → \(varName)")
         case .dragScroll:
             // Same safety net again — the Controller owns the MotionSource
             // and intercepts dragScroll before dispatch. A mode with a
             // lifetime has no meaning as a fire-and-forget dispatch.
-            Log.debug("dispatch.dragScroll: \(name) (no-op — Controller owns the mode)")
+            log.debug("dispatch.dragScroll: \(name) (no-op — Controller owns the mode)")
         }
     }
 
@@ -90,7 +90,7 @@ public enum ActionDispatcher {
     ) {
         let interval = Double(delayMs) / 1000.0
         macroQueue.async {
-            Log.debug("dispatch.keys-seq: \(name) → \(keys.count) keys, " + "delay=\(delayMs)ms")
+            log.debug("dispatch.keys-seq: \(name) → \(keys.count) keys, " + "delay=\(delayMs)ms")
             for (i, key) in keys.enumerated() {
                 if i > 0 { Thread.sleep(forTimeInterval: interval) }
                 postKeys(modifiers: key.0, code: key.1)
@@ -161,7 +161,7 @@ public enum ActionDispatcher {
     public static func dispatchShell(
         _ command: String, name: String, environment extra: [String: String]
     ) {
-        Log.debug("dispatch.shell: \(name) → \(command)")
+        log.debug("dispatch.shell: \(name) → \(command)")
         Task.detached(priority: .userInitiated) {
             ActionDispatcher.runShell(command, name: name, extraEnv: extra)
         }
@@ -183,7 +183,7 @@ public enum ActionDispatcher {
         do {
             try proc.run()
         } catch {
-            Log.line("dispatch.shell error: \(error) — \(command)")
+            log.line("dispatch.shell error: \(error) — \(command)")
         }
     }
 }

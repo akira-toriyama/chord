@@ -165,8 +165,10 @@ curl --create-dirs -o ~/.config/chord/config.toml \
 ```
 
 Edit, then either restart the daemon or `chord daemon --reload`. chord
-auto-reloads on file change too (vnode watcher; survives
-atomic-save / rename).
+auto-reloads on file change too: it follows the path through in-place
+writes, atomic saves and a delete + re-create, and a daemon started
+before the file (or `~/.config/chord/`) exists picks it up when it
+appears.
 
 Minimal example:
 

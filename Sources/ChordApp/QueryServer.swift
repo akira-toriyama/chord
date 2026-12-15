@@ -27,7 +27,7 @@ extension Controller {
         let path = QuerySchema.socketPath
         unlink(path)  // clear a stale socket left by a crashed prior daemon
         guard let fd = queryBindListen(path: path) else {
-            Log.line("query: socket unavailable at \(path) — query API disabled")
+            log.line("query: socket unavailable at \(path) — query API disabled")
             return
         }
         let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queryQueue)
@@ -55,7 +55,7 @@ extension Controller {
         src.setCancelHandler(handler: onCancel)
         src.resume()
         self.querySource = src
-        Log.line("query: listening on \(path)")
+        log.line("query: listening on \(path)")
     }
 
     /// Cancel the accept loop and remove the socket file. Called from

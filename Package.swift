@@ -73,33 +73,31 @@ let package = Package(
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
                  .upToNextMajor(from: "3.0.0")),
         // sill — the shared swift-app-family library (atelier). chord is NOT
-        // a theme consumer (no Palette / Effects / PaletteKit); it takes only
-        // `CLIKit`, the family's shared pure argv tokenizer (Phase 3 M4),
-        // which ChordApp consumes to drive the yabai-style `chord <domain>
-        // --<verb>` grammar (unknown-flag loud reject + did-you-mean +
-        // `-h`/`-V` carve-out). chord has one value-taking flag
-        // (`query --recent-fires --limit N`), so it DOES exercise CLIKit's
-        // `.value` arity + the D0 verbatim-value path (a `-`-leading arg
-        // after `--limit` is a value, not a flag).
+        // a theme consumer (no Palette / Effects / PaletteKit); it takes four
+        // pure atoms, all Foundation-only:
+        //   CLIKit        the family's argv grammar — ChordApp's yabai-style
+        //                 `chord <domain> --<verb>` CLI (unknown-flag loud
+        //                 reject + did-you-mean + `-h`/`-V` carve-out). chord
+        //                 has one value-taking flag (`query --recent-fires
+        //                 --limit N`), so it exercises the `.value` arity and
+        //                 the D0 verbatim-value path.
+        //   ConfigSchema  descriptor types + Draft-07 lowering behind
+        //                 `config --emit-schema`.
+        //   LogKit        the process logger (`/tmp/chord.log`, CHORD_DEBUG).
+        //   FileWatch     the config auto-reload watcher.
         //
-        // Floor 9.0.0, COUPLED to the toml-edit floor above (sill >= 8.1.0
-        // requires toml-edit 3.x — the two only resolve together).
+        // Floor 9.1.0 — the first tag with FileWatch (sill#244). COUPLED to
+        // the toml-edit floor above (sill >= 8.1.0 requires toml-edit 3.x —
+        // the two only resolve together).
         //
-        // chord consumes CLIKit and ConfigSchema and NOTHING theme-shaped,
-        // which is why crossing sill 2 through 9 costs nothing here: every
-        // one of those majors, and the 8.1..8.8 minors, landed in the
-        // theming surface (macOS floor, ThemeKitUI reshape, typed theme
-        // catalog, ambient SwiftUI widgets, SwiftUI-native Themed*Views,
-        // ThemedListStyle's capability gating, widget look; 9.0.0 moved
-        // ThemeKit's icons out of a resource bundle into source). No API was
-        // removed from either module chord takes, and from 8.8.4 to 9.0.0
-        // no file of either module changed.
-        // Measured, not assumed — `swift build` is clean with zero source
-        // changes and `chord config --emit-schema` is byte-identical to the
-        // committed schema, because chord's schema enumerates no theme names.
-        // Package.resolved locks the exact commit.
+        // Nothing theme-shaped is linked, which is why crossing sill 2
+        // through 9 cost nothing here: those majors landed in the theming
+        // surface (macOS floor, ThemeKitUI reshape, typed theme catalog,
+        // ambient SwiftUI widgets, SwiftUI-native Themed*Views, widget look,
+        // ThemeKit's icons moving into source). Package.resolved locks the
+        // exact commit.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "9.0.0")),
+                 .upToNextMinor(from: "9.1.0")),
     ],
     targets: [
         .target(
@@ -113,6 +111,10 @@ let package = Package(
                 // …) and the JSON-Schema lowering live here so facet / wand /
                 // perch share one emitter. chord drives it as the pilot.
                 .product(name: "ConfigSchema", package: "sill"),
+                // LogKit: the family's two-level logger. ChordCore owns the
+                // process-wide `log` (Logging.swift) so every layer — the
+                // tap thread included — logs through one handle.
+                .product(name: "LogKit", package: "sill"),
             ]),
         .target(name: "ChordAdapterMacOS", dependencies: ["ChordCore"]),
         .target(name: "ChordAdapterTest", dependencies: ["ChordCore"]),
@@ -128,6 +130,10 @@ let package = Package(
                 // vocabulary + one-verb-per-domain + modifier-applicability
                 // policy (the D4 line: mechanism in sill, policy in the app).
                 .product(name: "CLIKit", package: "sill"),
+                // FileWatch: the config auto-reload watcher (path-following,
+                // waits for a missing file, trailing debounce). The
+                // Controller owns it; Core stays free of file-system sources.
+                .product(name: "FileWatch", package: "sill"),
             ]),
         .testTarget(name: "ChordCoreTests", dependencies: ["ChordCore"]),
         .testTarget(

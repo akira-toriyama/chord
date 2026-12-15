@@ -12,11 +12,6 @@ import Foundation
 enum ChordApp {
     @MainActor
     static func main() {
-        // Debug is env-var-triggered (run.sh sets CHORD_DEBUG=1) — there
-        // is no `--debug` flag, so a brew / raw `open Chord.app` launch
-        // stays quiet by default.
-        Log.debugMode = ProcessInfo.processInfo.environment["CHORD_DEBUG"] != nil
-
         let args = Array(CommandLine.arguments.dropFirst())
 
         // Bare `chord` runs the daemon. Every other invocation is a
@@ -366,7 +361,7 @@ enum ChordApp {
         ChordConfigSchema.installSchema()
 
         if !Permissions.isAccessibilityTrusted() {
-            Log.line("startup: accessibility not granted — prompting")
+            log.line("startup: accessibility not granted — prompting")
             _ = Permissions.promptForAccessibility()
             fputs(
                 "chord: needs Accessibility access. Grant chord in "
@@ -386,7 +381,7 @@ enum ChordApp {
             exit(1)
         }
 
-        Log.line("ready")
+        log.line("ready")
         app.run()
     }
 
@@ -607,7 +602,7 @@ enum ChordApp {
     ///   0 — clean exit (Ctrl-C, tail terminated)
     ///   1 — couldn't spawn `tail` / filesystem error
     private static func runWatch() -> Int32 {
-        let path = Log.watchPath
+        let path = WatchLog.path
         // Truncate / create the file. Daemon checks existence on each
         // event; presence is enough to enable per-event logging.
         guard FileManager.default.createFile(atPath: path, contents: nil)
