@@ -788,30 +788,32 @@ chord docs but is not a chord term).
 
 ## 7. CLI / lifecycle
 
-yabai-style `chord <domain> --<verb> [--mod]` (atelier Phase 3 M4). Bare
-`chord` starts the daemon. `--help`/`-h` and `--version`/`-V` are top-level
-carve-outs needing no domain.
+yabai-style `chord <domain> --<verb> [--mod]`, declared once as a sill
+CLIKit grammar (`ChordApp.grammar`). Bare `chord` starts the daemon.
+`--help`/`-h` and `--version`/`-V` need no domain; `chord <domain> --help`
+is that domain's help.
 
 ### `config` domain (standalone — no daemon needed)
 
 | Verb | Behavior | Exit code |
 |---|---|---|
-| `config --validate` | parse the config, report warnings/drops (accepts `--strict` / `--json`) | 0 / 1 (strict + issues) / 2 (parse error) |
-| `config --show` | print the current parse result (accepts `--json` / `--include-dropped`; formerly `--list`) | 0 / 2 |
-| `config --doctor` | validate + AX permission + daemon liveness | 0 / 1 (anything NG) |
+| `config --validate` | parse the config, report warnings/drops (accepts `--strict` / `--json`) | 0 / 1 (strict + issues, or the config does not parse) |
+| `config --show` | print the current parse result (accepts `--json` / `--include-dropped`) | 0 / 1 (the config does not parse) |
+| `config --doctor` | health report (sill `DoctorReport`; accepts `--json`): AX permission and bindings are verdicts; Input Monitoring, the config file and daemon liveness (the query socket answers) are facts | 0 / 1 (a verdict failed) |
 | `config --emit-schema` | print the config.toml INPUT JSON Schema (Draft-07) to stdout (for taplo completion; generated from the `ChordConfigSchema` descriptor. Regenerate the committed copy with `chord config --emit-schema > config.schema.json`) | 0 |
+| `config --observe` | stream pressed keycodes / mouse buttons / modifier sides live (discovery; nothing consumed) | 0 / 1 (no AX grant, tap failed) |
 
 ### `daemon` domain (lifecycle — mostly talks to the daemon over DNC; no daemon is exit 3)
 
 | Verb | Behavior | Exit code |
 |---|---|---|
-| `daemon --reload` | request a config reload (`--dry-run` diffs without IPC) | 0 / 3 (no daemon) |
+| `daemon --reload` | request a config reload (`--dry-run` diffs without IPC) | 0 / 3 (no daemon); `--dry-run` 0 / 1 (the config does not parse) |
 | `daemon --quit` | stop the daemon | 0 / 3 |
 | `daemon --pause` / `daemon --resume` | make every binding passthrough / restore | 0 / 3 |
 | `daemon --toggle` | flip pause/resume based on `/tmp/chord.status` | 0 / 3 |
-| `daemon --show` | print the contents of `/tmp/chord.status` (formerly `--status`) | 0 / 3 |
+| `daemon --show` | print the contents of `/tmp/chord.status` | 0 / 3 |
 | `daemon --watch` | live per-event trace — truncate `/tmp/chord-watch.log` and `tail -F` it; the daemon writes only while the file exists | 0 / 1 (spawn failure) |
-| `daemon --resign` | re-sign + restart Chord.app after a brew sandbox (codesign + restart, not DNC) | 0 (if signing succeeds) |
+| `daemon --resign` | re-sign + restart Chord.app after a brew sandbox (codesign + restart, not DNC) | 0 (signed; a failed restart is only a warning) / 1 (no Chord.app, no chord-dev identity, or codesign failed) |
 
 ### `query` domain (live runtime state as JSON — daemon required; no daemon is exit 3)
 
@@ -827,25 +829,26 @@ the parsed config's `chord.bindings.v4`).
 | `query --loaded-bindings` | binding / fallback / alias counts | 0 / 3 |
 | `query --recent-fires [--limit N]` | recently fired bindings (newest first; `--limit N` caps the count = chord's only value-taking modifier) | 0 / 3 |
 
-### Dispatch contract (chord 0.9.0+)
+### Dispatch contract
 
-`dispatch(_:)` peels the leading token (the domain noun) and routes via
-`dispatchDomain` to the per-domain verb tables (`configVerbs` /
-`daemonVerbs` / `queryVerbs`) (`Sources/ChordApp/Main.swift`). The shared
-tokenizer **sill `CLIKit`** parses argv (unknown flags are loudly rejected
-with a nearest-match hint; `-h`/`-V` carve-out). chord-side policy:
+`ChordApp.grammar` (`Sources/ChordApp/Main.swift`) is a sill
+`CLIKit.Grammar`: domains → verbs (each with its handler) → the modifiers
+each verb lists. `main` calls `CLIKit.dispatch(argv, grammar)` and hands the
+outcome to `CLIKit.finish`, the one exit site. The rules are CLIKit's
+(sill `docs/clikit.md`):
 
 - **Exactly one verb per domain.** Zero or two-plus verbs is exit 2.
-- Combining a modifier the verb does not honour is exit 2 (no silent drop).
+- A modifier the verb does not list is exit 2 (no silent drop); so is a
+  flag given twice.
 - A flag from the wrong domain (e.g. `chord config --reload`) or a fully
-  unknown flag is CLIKit's unknown-flag, exit 2. Old flat flags (leading
-  `-`, e.g. `chord --validate`) also exit 2 and point at the new domain (no
-  backward-compat shim).
-- Every handler returns a `SubcommandOutcome`; `exit()` is called only in
-  `applyOutcome` (keeping dispatch unit-testable). Only bare `chord` (empty
-  argv) makes `dispatch` return nil → server mode.
+  unknown flag is exit 2 with a nearest-name hint; a flag before any domain
+  (`chord --validate`) is exit 2 naming the domain that has it.
+- Every handler returns a `CLIKit.Outcome`. Only bare `chord` (empty argv)
+  makes `dispatch` return nil → server mode.
+- Exit codes: `0` success · `1` the command failed (stderr says why) · `2`
+  usage error · `3` no daemon running.
 
-- code: [Sources/ChordApp/Main.swift](../Sources/ChordApp/Main.swift) `dispatch` / `dispatchDomain` / `applyOutcome`
+- code: [Sources/ChordApp/Main.swift](../Sources/ChordApp/Main.swift) `grammar` / `main`
 - **Don't call it**: command / option (both generic words, both collide)
 
 ### Environment variables

@@ -22,10 +22,10 @@ extension ChordApp {
     ///
     /// Exit codes:
     ///   0 — re-signed (and restart attempted)
-    ///   1 — codesign failed
-    ///   2 — no Chord.app found in any expected location
-    ///   3 — chord-dev identity missing from the login keychain
-    ///       (user needs to run setup-signing-cert.sh once)
+    ///   1 — not re-signed: no Chord.app in any expected location, the
+    ///       chord-dev identity is missing from the login keychain (run
+    ///       setup-signing-cert.sh once), or codesign failed. stderr says
+    ///       which. (2 and 3 are the family's usage / no-daemon codes.)
     static func runResign() -> Int32 {
         guard let appPath = findChordApp() else {
             fputs(
@@ -33,7 +33,7 @@ extension ChordApp {
                     + "/Applications, or ~/Applications.\n"
                     + "       install via `brew install akira-toriyama/tap/chord` "
                     + "or `./scripts/install-launchagent.sh`.\n", stderr)
-            return 2
+            return 1
         }
         print("chord: detected Chord.app at \(appPath)")
 
@@ -42,7 +42,7 @@ extension ChordApp {
             fputs(
                 "chord: no '\(identity)' identity in your login keychain.\n" + "       run once:\n"
                     + "         \(setupCertHint())\n" + "         chord daemon --resign\n", stderr)
-            return 3
+            return 1
         }
 
         print("chord: signing with identity '\(identity)'")

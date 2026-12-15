@@ -30,7 +30,7 @@ extension ChordApp {
     ///
     /// Exit codes:
     ///   0 — diff printed (clean or otherwise)
-    ///   2 — catastrophic (TOML syntax / IO failure)
+    ///   1 — config.toml cannot be read or parsed
     static func runReloadDryRun() -> Int32 {
         do {
             let newRes = try Config.load()
@@ -41,7 +41,7 @@ extension ChordApp {
             return 0
         } catch {
             fputs("chord: \(error)\n", stderr)
-            return 2
+            return 1
         }
     }
 

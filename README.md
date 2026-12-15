@@ -403,35 +403,36 @@ option commented inline.
 ## CLI
 
 ```
-chord                run the daemon (default)
-chord config --validate          parse config.toml; exit 0 on clean
-chord config --validate --strict warnings + drops fail with exit 1 (for CI)
-chord config --validate --json   chord.bindings.v4 document + validation block
-chord config --show              human-readable parsed config
-chord config --show --json       machine-readable (chord.bindings.v4)
-chord config --show --include-dropped   also list dropped bindings
-chord config --doctor     report Accessibility / config / daemon
-chord config --emit-schema   config.toml INPUT JSON Schema (Draft-07) for editor completion
-chord config --observe    stream pressed keycodes / mouse buttons / modifier sides
-                          live for discovery (nothing consumed; Ctrl-C to stop)
-chord daemon --resign     re-sign Chord.app with chord-dev + restart
-                          (run once after `brew install` / upgrade)
-chord daemon --watch      live per-event trace (subscribes via
-                          /tmp/chord-watch.log; Ctrl-C to exit)
-chord daemon --reload      tell the running daemon to reload config
-chord daemon --reload --dry-run   preview what `--reload` would change
-chord daemon --quit        tell the running daemon to exit
-chord daemon --pause       suspend all bindings (passthrough mode)
-chord daemon --resume      re-enable bindings
-chord daemon --toggle      flip paused ↔ resumed (handy as a hotkey)
-chord daemon --show        print the last status line
-chord query --status       live state as JSON: paused / ax-granted / uptime / config-loaded-at
-chord query --vars         current state-variable values, as JSON
-chord query --loaded-bindings   binding / fallback / alias counts, as JSON
-chord query --recent-fires [--limit N]   recently fired bindings (newest first), as JSON
-chord --help         this text
-chord --version      print version
+chord                                  run the daemon (default)
+chord config --validate                parse config.toml; exit 0 on clean
+  --strict                             warnings + drops fail with exit 1 (for CI)
+  --json                               chord.bindings.v4 document + validation block
+chord config --show                    human-readable parsed config
+  --json                               machine-readable (chord.bindings.v4)
+  --include-dropped                    also list dropped bindings
+chord config --doctor [--json]         health report: Accessibility / config / daemon
+chord config --emit-schema             config.toml INPUT JSON Schema (Draft-07) for editors
+chord config --observe                 stream pressed keycodes / mouse buttons / modifier
+                                       sides live for discovery (nothing consumed)
+chord daemon --reload [--dry-run]      reload config (--dry-run: preview the change)
+chord daemon --quit                    tell the running daemon to exit
+chord daemon --pause                   suspend all bindings (passthrough mode)
+chord daemon --resume                  re-enable bindings
+chord daemon --toggle                  flip paused ↔ resumed (handy as a hotkey)
+chord daemon --show                    print the last status line
+chord daemon --watch                   live per-event trace (Ctrl-C to exit)
+chord daemon --resign                  re-sign Chord.app with chord-dev + restart
+                                       (run once after `brew install` / upgrade)
+chord query --status                   live state as JSON: paused / ax-granted / uptime
+chord query --vars                     current state-variable values, as JSON
+chord query --loaded-bindings          binding / fallback / alias counts, as JSON
+chord query --recent-fires [--limit N] recently fired bindings (newest first), as JSON
+chord [<domain>] --help, -h            help (for the tool, or one domain)
+chord --version, -V                    print version
 ```
+
+`chord --help` prints the same table, generated from the one grammar the
+CLI runs on.
 
 `daemon --pause` is the sane "I'm about to record a screencast / play a
 game / share my screen on Zoom and don't want chord eating my
@@ -449,45 +450,21 @@ action-shell = "chord daemon --toggle"
 Logs go to `/tmp/chord.log`. Set `CHORD_DEBUG=1` (e.g. via `./run.sh`)
 to also mirror to stderr. There is no `--debug` flag — passing one exits `2`.
 
-The grammar is yabai-style `chord <domain> --<verb> [--mod]`, powered by
-the shared sill CLIKit tokenizer (chord keeps its own verb vocabulary).
-Each domain takes exactly one verb; combining verbs, or passing a flag
-outside its domain, exits `2` (an unknown flag prints a "did you mean …?"
-hint). The three domains are `config` (settings; standalone, no daemon),
-`daemon` (lifecycle; needs a running daemon, exits `3` if none) and `query`
-(read-only live state as JSON; needs a running daemon, exits `3` if none).
-Exit codes: `0` ok / `1` (`config --validate --strict` tripped) / `2` usage /
-`3` daemon-not-running. Note `--show` exists in **both** the config and daemon
+The grammar is yabai-style `chord <domain> --<verb> [--mod]`, declared once
+with the shared sill CLIKit. Each domain takes exactly one verb; combining
+verbs, giving a flag twice, or passing a flag outside its domain exits `2`
+(a mistyped flag or domain prints a "did you mean …?" hint). The three
+domains are `config` (settings; standalone, no daemon), `daemon`
+(lifecycle; a control verb with no daemon running exits `3`) and `query`
+(read-only live state as JSON; no daemon running exits `3`). Exit codes:
+`0` ok / `1` the command failed (config.toml invalid or unreadable,
+`config --validate --strict` tripped, a `config --doctor` check failed,
+`--observe` / `--watch` / `--resign` could not run) / `2` usage / `3` no
+daemon running. Note `--show` exists in **both** the config and daemon
 domains and they differ: `config --show` lists the parsed config / bindings,
 while `daemon --show` prints the daemon's runtime status line. To read live
 runtime state structurally — current state-var values, recent fires — use
 `chord query` (its own `chord.query.v1` socket, distinct from both).
-
-## Migration (flat flags → yabai-style domains)
-
-There is **no deprecation shim** — the old flat flags exit 2. Map:
-
-| old | new |
-| --- | --- |
-| `chord --validate` | `chord config --validate` |
-| `chord --doctor` | `chord config --doctor` |
-| `chord --list` | `chord config --show` |
-| `chord --reload` | `chord daemon --reload` |
-| `chord --quit` | `chord daemon --quit` |
-| `chord --pause` | `chord daemon --pause` |
-| `chord --resume` | `chord daemon --resume` |
-| `chord --toggle` | `chord daemon --toggle` |
-| `chord --status` | `chord daemon --show` |
-| `chord --watch` | `chord daemon --watch` |
-| `chord --resign` | `chord daemon --resign` |
-
-Two of these are **renames**, not just re-homings: `--list` becomes
-`config --show` (not `config --list`), and `--status` becomes
-`daemon --show`. The `--validate` modifiers (`--strict` / `--json`), the
-`config --show` modifiers (`--json` / `--include-dropped`), and the
-`daemon --reload` modifier (`--dry-run`) all carry over unchanged. Bare
-`chord`, `chord --help` / `-h`, `chord --version` / `-V`, and the
-`CHORD_DEBUG=1` env var are unaffected.
 
 ## Architecture
 
