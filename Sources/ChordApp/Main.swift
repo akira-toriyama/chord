@@ -12,224 +12,124 @@ import Foundation
 enum ChordApp {
     @MainActor
     static func main() {
-        let args = Array(CommandLine.arguments.dropFirst())
-
-        // Bare `chord` runs the daemon. Every other invocation is a
-        // yabai-style `chord <domain> --<verb> [--modifier …]` control
-        // command; `dispatch` returns the outcome and exit() is applied
-        // at exactly one site (`applyOutcome`), so the whole CLI surface
-        // stays unit-testable. nil means "no CLI command — run the server".
-        if let outcome = dispatch(args) {
-            applyOutcome(outcome)
-        }
+        // Bare `chord` runs the daemon. Every other argv is a yabai-style
+        // `chord <domain> --<verb> [--modifier …]` command resolved against
+        // `grammar`; `CLIKit.finish` writes its outcome and exits — the one
+        // exit site of the CLI.
+        let argv = Array(CommandLine.arguments.dropFirst())
+        if let outcome = CLIKit.dispatch(argv, grammar) { CLIKit.finish(outcome) }
         runServer()
     }
 
-    /// Result of a subcommand invocation. `stdout` / `stderr` are
-    /// written verbatim by `applyOutcome` — handlers are responsible
-    /// for trailing newlines (mirrors `print` vs `print(terminator:)`).
-    /// Centralising exit() lets the dispatch be tested without
-    /// hijacking the process.
-    struct SubcommandOutcome {
-        var exitCode: Int32
-        var stdout: String? = nil
-        var stderr: String? = nil
+    /// chord's whole command line, declared once (sill CLIKit). How argv
+    /// resolves, which handler runs, `--help` (whole and per domain), the
+    /// usage errors and the EXIT CODES table are all derived from this one
+    /// table; chord keeps only the vocabulary, the summaries, what a value
+    /// means (`--limit`), and each handler. Adding a flag means adding it
+    /// here — never an `if argv.contains(...)` in `main`.
+    static let grammar = CLIKit.Grammar(
+        tool: "chord", version: ChordVersion.current,
+        summary: "global keyboard + mouse hotkey daemon for macOS",
+        bare: "run the daemon",
+        domains: [
+            CLIKit.Domain(
+                "config", "settings (standalone, no daemon required)",
+                verbs: [
+                    CLIKit.Verb(
+                        "--validate", "parse config.toml; exit 0 when it is clean",
+                        modifiers: ["--strict", "--json"], run: validate),
+                    CLIKit.Verb(
+                        "--show", "the parsed config, human-readable",
+                        modifiers: ["--json", "--include-dropped"], run: show),
+                    CLIKit.Verb(
+                        "--doctor", "health report: Accessibility / config / daemon",
+                        modifiers: ["--json"], run: doctor),
+                    CLIKit.Verb(
+                        "--emit-schema", "config.toml JSON Schema for editors (Draft-07)",
+                        run: emitSchema),
+                    CLIKit.Verb(
+                        "--observe",
+                        "stream pressed keycodes / mouse / modifier sides live\n"
+                            + "(discovery; nothing is consumed; Ctrl-C to stop)",
+                        run: observe)
+                ],
+                modifiers: [
+                    CLIKit.Modifier("--strict", "warnings and dropped bindings fail with exit 1"),
+                    CLIKit.Modifier("--json", "machine-readable JSON on stdout"),
+                    CLIKit.Modifier("--include-dropped", "also list dropped bindings")
+                ]),
+            CLIKit.Domain(
+                "daemon", "lifecycle (a control verb with no daemon running exits 3)",
+                verbs: [
+                    CLIKit.Verb(
+                        "--reload", "tell the running daemon to reload config",
+                        modifiers: ["--dry-run"], run: reload),
+                    CLIKit.Verb("--show", "print the last status line", run: showStatus),
+                    CLIKit.Verb("--quit", "tell the running daemon to exit", run: quit),
+                    CLIKit.Verb("--pause", "suspend all bindings (passthrough mode)", run: pause),
+                    CLIKit.Verb("--resume", "re-enable bindings", run: resume),
+                    CLIKit.Verb(
+                        "--toggle", "flip paused ↔ resumed (handy as a hotkey)", run: toggle),
+                    CLIKit.Verb(
+                        "--watch",
+                        "live per-event trace (subscribes via\n/tmp/chord-watch.log; Ctrl-C to exit)",
+                        run: watch),
+                    CLIKit.Verb(
+                        "--resign",
+                        "re-sign Chord.app with chord-dev + restart\n"
+                            + "(run once after `brew install` / upgrade)",
+                        run: resign)
+                ],
+                modifiers: [
+                    CLIKit.Modifier(
+                        "--dry-run", "preview what --reload would change (no daemon needed)")
+                ]),
+            CLIKit.Domain(
+                "query", "read live daemon state as JSON (no daemon running exits 3)",
+                verbs: [
+                    CLIKit.Verb(
+                        "--status", "paused / ax-granted / uptime / config-loaded-at", run: query),
+                    CLIKit.Verb("--vars", "current state-variable values", run: query),
+                    CLIKit.Verb(
+                        "--loaded-bindings", "bindings / fallbacks / alias counts", run: query),
+                    CLIKit.Verb(
+                        "--recent-fires", "recently fired bindings (newest first)",
+                        modifiers: ["--limit"], run: query)
+                ],
+                modifiers: [
+                    CLIKit.Modifier("--limit", .takes("N"), "cap to the N most recent")
+                ])
+        ],
+        exitCodes: [
+            1: "the command failed (stderr says why): config.toml is invalid or\n"
+                + "unreadable, --validate --strict found warnings / drops, a\n"
+                + "--doctor check failed, or --observe / --watch / --resign could not run"
+        ],
+        footer: """
+            ENVIRONMENT
+              CHORD_DEBUG    set (any value) to log debug lines and mirror
+                             /tmp/chord.log to stderr
 
-        /// stdout terminated with `\n`, exit 0.
-        static func ok(_ line: String? = nil) -> Self {
-            .init(exitCode: 0, stdout: line.map { $0 + "\n" })
-        }
-        /// stderr terminated with `\n`, custom exit code.
-        static func fail(_ code: Int32, stderr msg: String) -> Self {
-            .init(exitCode: code, stderr: msg + "\n")
-        }
-        /// Pass-through for handlers that already printed via
-        /// Swift's `print(...)` (runValidate / runList / runDoctor
-        /// / runResign / runWatch all do this — their output is
-        /// streaming or schema-shaped).
-        static func code(_ n: Int32) -> Self {
-            .init(exitCode: n)
-        }
+            CONFIG
+              \(ChordConfig.path)
+              See https://github.com/akira-toriyama/chord
+            """)
+
+    // MARK: - config domain (standalone — no daemon contact)
+
+    @MainActor
+    private static func validate(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        .code(runValidate(strict: inv.has("--strict"), json: inv.has("--json")))
     }
 
-    /// A domain's verb table: each verb flag → the modifier flags it
-    /// honours. CLIKit tokenizes argv (loud unknown-flag reject + a
-    /// nearest-match hint + the `-h`/`-V` carve-out); chord keeps the
-    /// one-verb-per-domain rule and the "this modifier has no effect on
-    /// this verb" rejection (no silent no-op) — the D4 line: mechanism
-    /// in sill, policy in the app.
     @MainActor
-    private static let configVerbs: [String: [String]] = [
-        "--validate": ["--strict", "--json"],
-        "--show": ["--json", "--include-dropped"],  // was --list
-        "--doctor": [],
-        "--emit-schema": [],
-        "--observe": []
-    ]
-    @MainActor
-    private static let daemonVerbs: [String: [String]] = [
-        "--reload": ["--dry-run"],
-        "--show": [],  // was --status
-        "--quit": [],
-        "--pause": [],
-        "--resume": [],
-        "--toggle": [],
-        "--watch": [],
-        "--resign": []
-    ]
-    /// `query` domain — read-only daemon state over the AF_UNIX query
-    /// socket (exit 3 if no daemon). Output is always JSON (chord.query.v1);
-    /// the domain exists to export machine state, so there's no `--json`
-    /// modifier. `--recent-fires --limit N` is chord's one value-taking
-    /// modifier (declared in `queryValueFlags`); every other flag is a
-    /// bare boolean.
-    @MainActor
-    private static let queryVerbs: [String: [String]] = [
-        "--status": [],
-        "--vars": [],
-        "--loaded-bindings": [],
-        "--recent-fires": ["--limit"]
-    ]
-    /// Modifiers that consume a following value (CLIKit `.value` arity)
-    /// rather than being bare booleans. Verbatim consumption (signed /
-    /// `-`-leading OK) — solves the D0 hazard for e.g. a future negative
-    /// arg. Today: only `query --recent-fires --limit N`.
-    private static let queryValueFlags: Set<String> = ["--limit"]
-
-    /// Top-level dispatch. Peels the domain noun and routes to its verb
-    /// table. Returns nil ONLY for bare `chord` (→ server mode); every
-    /// other argv yields an outcome (help / version, a domain command,
-    /// or a loud usage error). Unit-testable: no exit(), no child spawn.
-    @MainActor
-    static func dispatch(_ args: [String]) -> SubcommandOutcome? {
-        guard let domain = args.first else { return nil }  // bare chord → server
-        let rest = Array(args.dropFirst())
-        switch domain {
-        case "--help", "-h": return .ok(helpText())
-        case "--version", "-V": return .ok("chord \(ChordVersion.current)")
-        case "config": return dispatchDomain("config", rest, configVerbs, runConfig)
-        case "daemon": return dispatchDomain("daemon", rest, daemonVerbs, runDaemon)
-        case "query":
-            return dispatchDomain(
-                "query", rest, queryVerbs, runQuery,
-                valueFlags: queryValueFlags)
-        default:
-            // A `-`-leading first token is almost always an old flat flag
-            // (`chord --validate`) — point at the new domain home loudly
-            // instead of a bare "unknown command".
-            if domain.hasPrefix("-") {
-                return .fail(
-                    2,
-                    stderr: "chord: flags now live under a domain — "
-                        + "e.g. `chord config --validate`, `chord daemon --reload`. "
-                        + "Got '\(domain)'. See --help.")
-            }
-            return .fail(
-                2,
-                stderr: "chord: unknown command '\(domain)'. "
-                    + "Domains: config daemon query (or bare `chord` to run the daemon). "
-                    + "See --help.")
-        }
+    private static func show(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        .code(runList(json: inv.has("--json"), includeDropped: inv.has("--include-dropped")))
     }
 
-    /// Tokenize `argv` against a domain's verb table (CLIKit), require
-    /// exactly one verb, reject any modifier the chosen verb doesn't
-    /// honour (loud — no silent no-op), then run it. Every failure maps
-    /// to a `SubcommandOutcome` (exit 2) rather than `CLIKit.die`, so the
-    /// dispatch stays testable (chord's single-exit-site invariant).
     @MainActor
-    private static func dispatchDomain(
-        _ domain: String,
-        _ argv: [String],
-        _ verbs: [String: [String]],
-        _ run: @MainActor (String, CLIKit.Invocation) -> SubcommandOutcome,
-        valueFlags: Set<String> = []
-    ) -> SubcommandOutcome {
-        // Every verb is a boolean flag; a modifier is `.value` (consumes
-        // the next token verbatim) iff it's in `valueFlags`, else a bare
-        // boolean. CLIKit catches unknown flags (with a nearest-match
-        // hint); chord owns the verb-selection + modifier-applicability
-        // policy below.
-        var arity: [String: CLIKit.Arity] = [:]
-        for v in verbs.keys { arity[v] = .flag }
-        for mods in verbs.values {
-            for m in mods { arity[m] = valueFlags.contains(m) ? .value : .flag }
-        }
-        let inv: CLIKit.Invocation
-        do { inv = try CLIKit.parse(argv, spec: CLIKit.Spec(arity: arity)) } catch let e
-            as CLIKit.ParseError
-        {
-            return .fail(2, stderr: "chord: " + e.usageMessage)
-        } catch { return .fail(2, stderr: "chord: \(error)") }
-
-        let present = inv.names.filter { verbs[$0] != nil }
-        guard present.count == 1, let verb = present.first else {
-            if present.isEmpty {
-                return .fail(
-                    2,
-                    stderr: "chord: `chord \(domain)` needs a verb: "
-                        + verbs.keys.sorted().joined(separator: " ") + ". See --help.")
-            }
-            return .fail(
-                2,
-                stderr: "chord: `chord \(domain)`: incompatible verbs "
-                    + present.sorted().joined(separator: " ") + " — pick one. See --help.")
-        }
-        // Reject a modifier the verb doesn't honour (e.g. `daemon --quit
-        // --dry-run`): no silent swallow.
-        let allowed = Set([verb] + (verbs[verb] ?? []))
-        for name in inv.names where !allowed.contains(name) {
-            return .fail(
-                2,
-                stderr:
-                    "chord: '\(name)' has no effect with \(verb). See --help.")
-        }
-        return run(verb, inv)
-    }
-
-    /// Single exit() site. Writes verbatim to stdout / stderr (no
-    /// added newlines — handlers control terminators).
-    @MainActor
-    private static func applyOutcome(_ outcome: SubcommandOutcome) -> Never {
-        if let s = outcome.stdout, !s.isEmpty {
-            FileHandle.standardOutput.write(Data(s.utf8))
-        }
-        if let s = outcome.stderr, !s.isEmpty {
-            FileHandle.standardError.write(Data(s.utf8))
-        }
-        exit(outcome.exitCode)
-    }
-
-    // MARK: - domain verb runners (called by dispatchDomain after the
-    // verb + its modifiers are validated; thin shims over the runXxx
-    // workers further below)
-
-    /// `config` domain — standalone (no daemon contact).
-    @MainActor
-    private static func runConfig(
-        _ verb: String,
-        _ inv: CLIKit.Invocation
-    ) -> SubcommandOutcome {
-        switch verb {
-        case "--validate":
-            return .code(
-                runValidate(
-                    strict: inv.has("--strict"),
-                    json: inv.has("--json")))
-        case "--show":  // was `--list`
-            return .code(
-                runList(
-                    json: inv.has("--json"),
-                    includeDropped: inv.has("--include-dropped")))
-        case "--doctor":
-            return .code(runDoctor())
-        case "--emit-schema":
-            return .code(runEmitSchema())
-        case "--observe":
-            return .code(ObserveCommand.run())
-        default:
-            return .fail(2, stderr: "chord: unreachable config verb \(verb)")
-        }
+    private static func doctor(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        doctorReport().outcome(json: inv.has("--json"))
     }
 
     /// `chord config --emit-schema` — print the config.toml INPUT JSON Schema
@@ -238,51 +138,41 @@ enum ChordApp {
     /// contact, no config read. DISTINCT from `config --show --json`, which
     /// emits the chord.bindings.v4 parse-OUTPUT wire format.
     /// Regenerate the committed copy: `chord config --emit-schema > config.schema.json`.
-    private static func runEmitSchema() -> Int32 {
-        // No trailing newline (terminator: "") so `… > config.schema.json`
-        // writes the schema byte-exact, matching the drift guard + siblings.
-        print(ChordConfigSchema.jsonSchema, terminator: "")
-        return 0
-    }
-
-    /// `daemon` domain — lifecycle (post a `Control` notification + wait,
-    /// or read the status file). The `Control.*` wire names are unchanged,
-    /// so a new CLI drives an old daemon and vice versa.
+    /// No trailing newline, so `… > config.schema.json` writes the schema
+    /// byte-exact, matching the drift guard + siblings.
     @MainActor
-    private static func runDaemon(
-        _ verb: String,
-        _ inv: CLIKit.Invocation
-    ) -> SubcommandOutcome {
-        switch verb {
-        case "--reload":
-            if inv.has("--dry-run") { return .code(runReloadDryRun()) }
-            return Control.postAndWait(Control.reload)
-                ? .ok("chord: reloaded")
-                : .fail(3, stderr: "chord: no daemon running")
-        case "--quit": return cmdControl(Control.quit, label: "quit")
-        case "--pause": return cmdControl(Control.pause, label: "paused")
-        case "--resume": return cmdControl(Control.resume, label: "resumed")
-        case "--toggle": return cmdToggle()
-        case "--show": return cmdStatus()  // was `--status`
-        case "--watch": return .code(runWatch())
-        case "--resign": return .code(runResign())
-        default:
-            return .fail(2, stderr: "chord: unreachable daemon verb \(verb)")
-        }
+    private static func emitSchema(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: ChordConfigSchema.jsonSchema)
     }
 
-    /// Shared body for `daemon --quit` / `--pause` / `--resume`. Posts a
-    /// `Control` notification name (string constant) to the running
-    /// daemon and reports either the labelled success ("chord: \(label)")
-    /// or "no daemon running" on stderr with exit 3.
-    private static func cmdControl(
-        _ message: String,
-        label: String
-    ) -> SubcommandOutcome {
-        if Control.postAndWait(message) {
-            return .ok("chord: \(label)")
-        }
-        return .fail(3, stderr: "chord: no daemon running")
+    @MainActor
+    private static func observe(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        .code(ObserveCommand.run())
+    }
+
+    // MARK: - daemon domain (lifecycle)
+
+    /// The `Control.*` wire names are unchanged, so a new CLI drives an old
+    /// daemon and vice versa.
+    @MainActor
+    private static func reload(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        if inv.has("--dry-run") { return .code(runReloadDryRun()) }
+        return control(Control.reload, label: "reloaded")
+    }
+
+    @MainActor
+    private static func quit(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        control(Control.quit, label: "quit")
+    }
+
+    @MainActor
+    private static func pause(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        control(Control.pause, label: "paused")
+    }
+
+    @MainActor
+    private static func resume(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        control(Control.resume, label: "resumed")
     }
 
     /// `daemon --toggle` reads the last status line and flips paused ↔
@@ -291,23 +181,45 @@ enum ChordApp {
     /// "paused bindings=N", so a `"\tpaused "` substring is the only
     /// signal of paused state — `--resume` and `fired …` both overwrite
     /// the line.
-    private static func cmdToggle() -> SubcommandOutcome {
-        let status = Control.readStatus() ?? ""
-        let isPaused = status.contains("\tpaused ")
-        return cmdControl(
+    @MainActor
+    private static func toggle(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        let isPaused = (Control.readStatus() ?? "").contains("\tpaused ")
+        return control(
             isPaused ? Control.resume : Control.pause,
             label: isPaused ? "resumed" : "paused")
     }
 
-    /// `daemon --show` (was `--status`) writes the verbatim last status
-    /// line (no extra newline — the file already includes one when it
-    /// has content).
-    private static func cmdStatus() -> SubcommandOutcome {
-        if let s = Control.readStatus() {
-            return SubcommandOutcome(exitCode: 0, stdout: s)
+    /// `daemon --show` writes the verbatim last status line (no extra
+    /// newline — the file already ends with one when it has content).
+    @MainActor
+    private static func showStatus(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        guard let s = Control.readStatus() else {
+            return .fail(CLIKit.ExitCode.daemonNotRunning, "chord: no status file")
         }
-        return .fail(3, stderr: "chord: no status file")
+        return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: s)
     }
+
+    @MainActor
+    private static func watch(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        .code(runWatch())
+    }
+
+    @MainActor
+    private static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        .code(runResign())
+    }
+
+    /// Shared body of the control verbs: post a `Control` notification to
+    /// the running daemon and wait for its ack (the status file's mtime).
+    /// The labelled success goes to stdout ("chord: \(label)"); no daemon
+    /// is exit 3.
+    private static func control(_ message: String, label: String) -> CLIKit.Outcome {
+        Control.postAndWait(message)
+            ? .ok("chord: \(label)")
+            : .fail(CLIKit.ExitCode.daemonNotRunning, "chord: no daemon running")
+    }
+
+    // MARK: - query domain (read-only, over the AF_UNIX query socket)
 
     /// `query` domain — read-only live state over the AF_UNIX
     /// request/response socket. The verb stem IS the wire endpoint
@@ -317,41 +229,36 @@ enum ChordApp {
     /// status file) and `config --show --json` (the parsed-config
     /// OUTPUT) — this is daemon runtime state.
     @MainActor
-    private static func runQuery(
-        _ verb: String,
-        _ inv: CLIKit.Invocation
-    ) -> SubcommandOutcome {
-        guard let endpoint = QuerySchema.Endpoint(rawValue: String(verb.dropFirst(2)))
-        else { return .fail(2, stderr: "chord: unreachable query verb \(verb)") }
-
-        // `--limit` is only declared for `--recent-fires` (dispatchDomain
-        // already rejects it elsewhere); validate the value here.
+    private static func query(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        guard let endpoint = QuerySchema.Endpoint(rawValue: String(inv.verb.dropFirst(2))) else {
+            preconditionFailure("chord: query verb \(inv.verb) names no QuerySchema endpoint")
+        }
+        // CLIKit takes `--limit`'s value verbatim (a `-3` is a value, not a
+        // flag) and only where `--recent-fires` is the verb; what the value
+        // means is chord's to check.
         var limit: Int? = nil
         if let raw = inv.value("--limit") {
             guard let n = Int(raw), n > 0 else {
                 return .fail(
-                    2,
-                    stderr:
-                        "chord: --limit needs a positive integer, got '\(raw)'. See --help.")
+                    CLIKit.ExitCode.usage,
+                    "chord: --limit needs a positive integer, got '\(raw)'. "
+                        + "See `chord query --help`.")
             }
             limit = n
         }
-
-        guard
-            let reply = Control.query(
-                QuerySchema.Request(endpoint: endpoint, limit: limit))
-        else { return .fail(3, stderr: "chord: no daemon running") }
+        guard let reply = Control.query(QuerySchema.Request(endpoint: endpoint, limit: limit))
+        else { return .fail(CLIKit.ExitCode.daemonNotRunning, "chord: no daemon running") }
         // The daemon's reply already ends with a newline.
-        return SubcommandOutcome(exitCode: 0, stdout: reply)
+        return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: reply)
     }
 
+    // MARK: - daemon boot
     //
-    // Daemon boot. Unlike the CLI subcommands above this is the
-    // long-running path; exit() inside runServer is reserved for
-    // startup-fatal conditions (no Accessibility grant, Controller
-    // refuses to start) and is intentionally NOT routed through
-    // applyOutcome — there is no caller to test, and a real
-    // app.run() never returns anyway.
+    // Unlike the CLI handlers above this is the long-running path;
+    // exit() inside runServer is reserved for startup-fatal conditions
+    // (no Accessibility grant, Controller refuses to start) and is
+    // intentionally NOT routed through CLIKit.finish — there is no caller
+    // to test, and a real app.run() never returns anyway.
 
     @MainActor
     private static func runServer() {
@@ -389,9 +296,9 @@ enum ChordApp {
     /// a per-config summary.
     ///
     /// Exit codes:
-    ///   0 — clean (no warnings, no dropped bindings)
-    ///   1 — `--strict` tripped: at least one warning OR drop
-    ///   2 — catastrophic (TOML syntax error, IO failure)
+    ///   0 — clean, or (without `--strict`) only warnings / drops
+    ///   1 — the config is invalid: `--strict` tripped (at least one
+    ///       warning OR drop), or config.toml cannot be read or parsed
     ///
     /// Without `--strict` chord stays "lenient by default" (drops a
     /// bad binding, keeps the rest) — same posture as wand / facet.
@@ -445,14 +352,14 @@ enum ChordApp {
                 {
                     print(s)
                 }
-                return 2
+                return 1
             }
             fputs("chord: \(error)\n", stderr)
-            return 2
+            return 1
         }
     }
 
-    /// `chord config --show [--json] [--include-dropped]` (was `--list`)
+    /// `chord config --show [--json] [--include-dropped]`
     ///
     /// Default is a human-readable text table. `--json` emits the
     /// `chord.bindings.v4` schema document on stdout (machine-
@@ -463,7 +370,7 @@ enum ChordApp {
     ///
     /// Exit codes:
     ///   0 — listed successfully
-    ///   2 — catastrophic (TOML syntax / IO failure)
+    ///   1 — config.toml cannot be read or parsed
     private static func runList(json: Bool, includeDropped: Bool) -> Int32 {
         do {
             let res = try Config.load()
@@ -479,7 +386,7 @@ enum ChordApp {
             return 0
         } catch {
             fputs("chord: \(error)\n", stderr)
-            return 2
+            return 1
         }
     }
 
@@ -607,11 +514,11 @@ enum ChordApp {
         // event; presence is enough to enable per-event logging.
         guard FileManager.default.createFile(atPath: path, contents: nil)
         else {
-            fputs("chord: --watch: cannot create \(path)\n", stderr)
+            fputs("chord: daemon --watch: cannot create \(path)\n", stderr)
             return 1
         }
         fputs(
-            "chord: --watch — tailing \(path) (Ctrl-C to exit; "
+            "chord: daemon --watch — tailing \(path) (Ctrl-C to exit; "
                 + "rm the file to silence the daemon)\n", stderr)
         let tail = Process()
         tail.executableURL = URL(fileURLWithPath: "/usr/bin/tail")
@@ -625,114 +532,77 @@ enum ChordApp {
             try tail.run()
             tail.waitUntilExit()
         } catch {
-            fputs("chord: --watch: failed to spawn tail — \(error)\n", stderr)
+            fputs("chord: daemon --watch: failed to spawn tail — \(error)\n", stderr)
             return 1
         }
         return 0
     }
 
-    private static func runDoctor() -> Int32 {
-        var bad = false
+    /// `config --doctor` — the health report, in the family's one layout and
+    /// JSON shape (sill CLIKit `DoctorReport`). Exit 1 only when a verdict
+    /// fails: Accessibility is missing, config.toml does not load, or a
+    /// binding was dropped. Input Monitoring, the config file's presence and
+    /// the daemon's liveness are facts (`·`) that never fail the report:
+    /// Input Monitoring is needed only by v-key bindings and `[battery]`, a
+    /// missing config is a valid empty daemon, and doctor also runs where no
+    /// daemon is expected (CI, a fresh install).
+    @MainActor
+    static func doctorReport() -> CLIKit.DoctorReport {
+        var checks: [CLIKit.DoctorReport.Check] = []
+
         let ax = Permissions.isAccessibilityTrusted()
-        print("accessibility: \(ax ? "ok" : "NOT GRANTED")")
-        if !ax { bad = true }
+        checks.append(
+            .verdict(
+                ax, "Accessibility",
+                ax
+                    ? "granted"
+                    : "not granted — grant chord in System Settings → "
+                        + "Privacy & Security → Accessibility"))
 
-        // Advisory only — Input Monitoring is needed solely by the vkey
-        // vendor-HID source; the core CGEventTap daemon runs on
-        // Accessibility alone. Don't flip `bad` (would break installs
-        // that never use v-key bindings).
         let im = Permissions.isInputMonitoringTrusted()
-        print(
-            "input monitoring: "
-                + (im ? "ok" : "not granted (only needed for v-key bindings and [battery])"))
+        checks.append(
+            .info(
+                "Input Monitoring",
+                im ? "granted" : "not granted (only needed for v-key bindings and [battery])"))
 
-        let cfgPath = ChordConfig.path
-        let cfgPresent = FileManager.default.fileExists(atPath: cfgPath)
-        print("config: \(cfgPath) — " + (cfgPresent ? "present" : "MISSING"))
-        if let res = try? Config.load() {
-            print(
-                "bindings: \(res.config.bindings.count) loaded, "
-                    + "\(res.config.fallbacks.count) fallbacks, "
-                    + "\(res.config.actionAliases.count) action-aliases, "
-                    + "\(res.droppedBindings) dropped")
-            // The shipped template is all-commented by design — a
-            // brand-new install would otherwise look broken when
-            // --doctor reports `bindings: 0 loaded`. Surface the
-            // expected next step instead of letting the user guess.
-            if cfgPresent && res.config.bindings.count == 0
-                && res.config.fallbacks.count == 0
-                && res.droppedBindings == 0
-            {
-                print(
-                    "note: config has no active bindings — the "
-                        + "shipped template is all-commented. Uncomment "
-                        + "patterns in \(cfgPath) and run `chord daemon --reload`.")
+        let path = ChordConfig.path
+        let present = FileManager.default.fileExists(atPath: path)
+        checks.append(
+            .info(
+                "Config",
+                present ? path : "\(path) — missing (curl the template, see the README)"))
+
+        do {
+            let res = try Config.load()
+            var detail =
+                "\(res.config.bindings.count) loaded, "
+                + "\(res.config.fallbacks.count) fallbacks, "
+                + "\(res.config.actionAliases.count) action-aliases, "
+                + "\(res.droppedBindings) dropped"
+            if res.droppedBindings > 0 {
+                detail += "\n`chord config --validate` says why"
+            } else if present && res.config.bindings.isEmpty && res.config.fallbacks.isEmpty {
+                // The shipped template is all-commented by design — a brand-new
+                // install would otherwise look broken. Name the next step.
+                detail +=
+                    "\nno active bindings: the shipped template is all-commented —"
+                    + "\nuncomment patterns, then `chord daemon --reload`"
             }
-            if res.droppedBindings > 0 { bad = true }
+            checks.append(.verdict(res.droppedBindings == 0, "Bindings", detail))
+        } catch {
+            checks.append(.verdict(false, "Bindings", "config.toml does not load: \(error)"))
         }
 
-        let status = Control.readStatus() ?? ""
-        print("daemon: \(status.isEmpty ? "not running" : "running")")
-        return bad ? 1 : 0
-    }
+        // Liveness = the daemon answers on its query socket (2 s timeout).
+        // The status file cannot say it: it outlives the daemon.
+        let alive = Control.query(QuerySchema.Request(endpoint: .status, limit: nil)) != nil
+        checks.append(
+            .info(
+                "Daemon",
+                alive
+                    ? "running"
+                    : "not running (no answer on \(QuerySchema.socketPath)) — start with `chord`"))
 
-    private static func helpText() -> String {
-        """
-        chord — global keyboard + mouse hotkey daemon for macOS.
-
-        USAGE
-          chord                              run the daemon (default)
-          chord <domain> --<verb> [--mod …]  one-shot control command
-
-        config — settings (standalone, no daemon required)
-          chord config --validate           parse config.toml; exit 0 on clean
-          chord config --validate --strict  warnings + drops fail with exit 1
-          chord config --validate --json    chord.bindings.v4 doc + validation block
-          chord config --show               human-readable parsed config (was --list)
-          chord config --show --json        machine-readable (chord.bindings.v4)
-          chord config --show --include-dropped   also list dropped bindings
-          chord config --doctor             report Accessibility / config / daemon
-          chord config --emit-schema        config.toml JSON Schema for editors (Draft-07)
-          chord config --observe            stream pressed keycodes / mouse / modifier
-                                              sides live (discovery; nothing consumed)
-
-        daemon — lifecycle (need a running daemon; exit 3 if none)
-          chord daemon --reload             tell the running daemon to reload config
-          chord daemon --reload --dry-run   preview what `--reload` would change
-          chord daemon --quit               tell the running daemon to exit
-          chord daemon --pause              suspend all bindings (passthrough mode)
-          chord daemon --resume             re-enable bindings
-          chord daemon --toggle             flip paused ↔ resumed (handy as a hotkey)
-          chord daemon --show               print the last status line (was --status)
-          chord daemon --watch              live per-event trace (subscribes via
-                                              /tmp/chord-watch.log; Ctrl-C to exit)
-          chord daemon --resign             re-sign Chord.app with chord-dev + restart
-                                              (run once after `brew install` / upgrade)
-
-        query — read live daemon state as JSON (need a running daemon; exit 3 if none)
-          chord query --status              paused / ax-granted / uptime / config-loaded-at
-          chord query --vars                current state-variable values
-          chord query --loaded-bindings     bindings / fallbacks / alias counts
-          chord query --recent-fires        recently fired bindings (newest first)
-          chord query --recent-fires --limit N    cap to the N most recent
-
-          chord --help, -h                  this text
-          chord --version, -V               print version
-
-        Each domain takes exactly one verb; combining verbs or using a flag
-        outside its domain exits 2 (an unknown flag prints a "did you mean …?"
-        hint). No deprecation shim — the old flat flags (`chord --validate`,
-        `chord --reload`, …) now exit 2 and point at the new domain.
-
-        EXIT CODES
-          0   success
-          1   config --validate --strict tripped (warnings / dropped bindings)
-          2   usage / bad flag
-          3   daemon precondition: a daemon / query command with no daemon running
-
-        CONFIG
-          \(ChordConfig.path)
-          See https://github.com/akira-toriyama/chord
-        """
+        return CLIKit.DoctorReport("chord doctor", checks)
     }
 }

@@ -75,18 +75,17 @@ let package = Package(
         // sill — the shared swift-app-family library (atelier). chord is NOT
         // a theme consumer (no Palette / Effects / PaletteKit); it takes four
         // pure atoms, all Foundation-only:
-        //   CLIKit        the family's argv grammar — ChordApp's yabai-style
-        //                 `chord <domain> --<verb>` CLI (unknown-flag loud
-        //                 reject + did-you-mean + `-h`/`-V` carve-out). chord
-        //                 has one value-taking flag (`query --recent-fires
-        //                 --limit N`), so it exercises the `.value` arity and
-        //                 the D0 verbatim-value path.
+        //   CLIKit        the family's command-line grammar: `ChordApp.grammar`
+        //                 is one table from which CLIKit derives resolve,
+        //                 dispatch, help, the usage errors and the exit
+        //                 (v10, sill#246; docs/clikit.md in sill).
         //   ConfigSchema  descriptor types + Draft-07 lowering behind
         //                 `config --emit-schema`.
         //   LogKit        the process logger (`/tmp/chord.log`, CHORD_DEBUG).
         //   FileWatch     the config auto-reload watcher.
         //
-        // Floor 9.1.0 — the first tag with FileWatch (sill#244). COUPLED to
+        // Floor 10.0.0 — the CLIKit major (sill#246: the Grammar table,
+        // Outcome, DoctorReport; the v9 tokenizer API is gone). COUPLED to
         // the toml-edit floor above (sill >= 8.1.0 requires toml-edit 3.x —
         // the two only resolve together).
         //
@@ -97,7 +96,7 @@ let package = Package(
         // ThemeKit's icons moving into source). Package.resolved locks the
         // exact commit.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "9.1.0")),
+                 .upToNextMinor(from: "10.0.0")),
     ],
     targets: [
         .target(
@@ -123,12 +122,11 @@ let package = Package(
             dependencies: [
                 "ChordCore",
                 "ChordAdapterMacOS",
-                // CLIKit: the family's shared pure argv tokenizer (atelier
-                // Phase 3). Drives ChordApp's yabai-style domain-verb CLI —
-                // loud unknown-flag rejection with a nearest-match hint and
-                // the `-h`/`-V` carve-out — while chord keeps its own verb
-                // vocabulary + one-verb-per-domain + modifier-applicability
-                // policy (the D4 line: mechanism in sill, policy in the app).
+                // CLIKit: the family's command-line grammar. chord declares
+                // its vocabulary, summaries and handlers (`ChordApp.grammar`);
+                // the rules — one verb per domain, modifier applicability,
+                // usage errors, help, the exit — are sill's (the D4 line:
+                // mechanism in sill, policy in the app).
                 .product(name: "CLIKit", package: "sill"),
                 // FileWatch: the config auto-reload watcher (path-following,
                 // waits for a missing file, trailing debounce). The
@@ -139,11 +137,13 @@ let package = Package(
         .testTarget(
             name: "ChordIntegrationTests",
             // ChordApp is included so CLIDispatchTests can
-            // `@testable import ChordApp` and exercise the
-            // SubcommandOutcome / dispatchSubcommand surface
-            // without spawning a child process. The `@main enum
-            // ChordApp` shape was specifically chosen to keep
+            // `@testable import ChordApp` and dispatch `ChordApp.grammar`
+            // through CLIKit without spawning a child process. The
+            // `@main enum ChordApp` shape was specifically chosen to keep
             // @testable import working (Main.swift docstring).
-            dependencies: ["ChordCore", "ChordAdapterTest", "ChordApp"]),
+            dependencies: [
+                "ChordCore", "ChordAdapterTest", "ChordApp",
+                .product(name: "CLIKit", package: "sill"),
+            ]),
     ]
 )

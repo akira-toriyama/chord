@@ -1,3 +1,4 @@
+import CLIKit
 import Testing
 @testable import ChordApp
 @testable import ChordCore
@@ -97,18 +98,19 @@ struct ObserveFormatTests {
         #expect(ObserveCommand.modString([.rshift, .lctrl]) == "lctrl + rshift")
     }
 
-    /// `config --observe` is registered as a verb that honours no
-    /// modifiers — so passing one is rejected (exit 2) BEFORE the
-    /// blocking `run()` is reached. This proves the verb is wired in
-    /// without actually opening a tap.
+    /// `config --observe` is a verb in the grammar that lists no
+    /// modifiers — so passing one of its domain's modifiers is rejected
+    /// (exit 2) BEFORE the blocking `run()` is reached. This proves the
+    /// verb is wired in without actually opening a tap.
     @Test func observeRejectsModifierFlag() {
-        let out = ChordApp.dispatch(["config", "--observe", "--json"])
+        let out = CLIKit.dispatch(["config", "--observe", "--json"], ChordApp.grammar)
         #expect(out?.exitCode == 2)
-        #expect(out?.stderr?.contains("no effect with --observe") == true)
+        #expect(out?.stderr.contains("'--json' has no effect with --observe") == true)
     }
 
     @Test func observeAppearsInHelp() {
-        let out = ChordApp.dispatch(["--help"])
-        #expect(out?.stdout?.contains("config --observe") == true)
+        let out = CLIKit.dispatch(["config", "--help"], ChordApp.grammar)
+        #expect(out?.exitCode == 0)
+        #expect(out?.stdout.contains("--observe") == true)
     }
 }

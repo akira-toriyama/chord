@@ -592,8 +592,8 @@ regress.
   fails to parse, or whose `action-*` is malformed, is **dropped
   with a warning** rather than rejecting the whole config. A typo
   can never silence a working binding elsewhere in the file.
-  `chord config --validate` is the explicit verification path (exit 2 if
-  anything dropped).
+  `chord config --validate` is the explicit verification path
+  (`--strict` exits 1 if anything dropped).
 
 ### TOML parser
 
@@ -706,9 +706,9 @@ the daemon is built to be debuggable entirely from the terminal.
    — re-check the `input` field's modifier mask vs. what the OS
    sees (use `CHORD_DEBUG=1` and trigger the chord).
 4. **Check config** with `chord config --validate` (exit 0 + binding
-   count, or exit 2). The `chord config --doctor` form additionally
-   reports Accessibility status and whether the daemon is
-   currently running.
+   count, or exit 1 when config.toml does not parse). The
+   `chord config --doctor` form additionally reports Accessibility
+   status and whether the daemon is currently running.
 
 **AX grant after rebuild:** `swift build` ad-hoc re-signs the
 binary, which can drop the Accessibility grant — the symptom is
@@ -780,45 +780,50 @@ stray instances before relaunching.
 ### CLI surface
 
 - **Grammar**: `chord <domain> --<verb> [--mod]` (yabai-style
-  domain-verb, powered by the shared sill CLIKit tokenizer; chord
-  keeps its own verb vocabulary). Each domain takes exactly one
-  verb; combining verbs, or passing a flag outside its domain,
-  exits `2` (unknown flag → "did you mean …?" hint — no silent
-  fallback, *Rule of Repair*). **`config` domain** (settings;
-  standalone, no daemon) — `config --validate` (`--strict` /
-  `--json`) / `config --show` (`--json` / `--include-dropped`) /
-  `config --doctor` / `config --emit-schema` (config.toml INPUT
-  JSON Schema, Draft-07, for editor completion — emitted from the
-  `ChordConfigSchema` descriptor; regenerate the committed
-  `config.schema.json` with `chord config --emit-schema >
-  config.schema.json`). **`daemon` domain** (lifecycle; needs a
-  running daemon, exit `3` if none) — `daemon --reload`
-  (`--dry-run`) / `daemon --quit` / `daemon --pause` /
-  `daemon --resume` / `daemon --toggle` / `daemon --show` /
-  `daemon --watch` / `daemon --resign`. Top-level — `chord` (runs
-  the daemon) / `--help` (alias `-h`) / `--version` (alias `-V`).
-  Verbose logging is env-var-triggered (`CHORD_DEBUG=1`, set by
-  run.sh) — not a flag, so a brew / raw launch stays quiet.
-- **CLI is yabai-style domain-verb** (atelier Phase 3 M4). `dispatch(_:)`
-  in [Sources/ChordApp/Main.swift](Sources/ChordApp/Main.swift) peels the
-  domain noun (`config` / `daemon`) and routes to that domain's verb table
-  (`configVerbs` / `daemonVerbs`, each `verb → honoured modifiers`) via
-  `dispatchDomain`. The shared sill `CLIKit` tokenizer parses argv (unknown
-  flag → loud exit 2 with a nearest-match hint; `-h`/`-V` carve-out);
-  `dispatchDomain` then enforces chord's policy: exactly one verb per domain,
-  and a recognised modifier the chosen verb doesn't honour is rejected as
-  "has no effect with --X" (exit 2 — closes the pre-#63 silent-drop hole
-  where `chord daemon --quit --json` used to ignore `--json`). When adding a
-  flag, add it to the domain's verb table — do NOT bolt an
-  `if args.contains(...)` into `main()`. CLIKit parse errors map to
-  `SubcommandOutcome.fail(2, …)` (NOT `CLIKit.die`) so dispatch stays
-  unit-testable.
-- **Single `exit()` site** lives in `applyOutcome`. Handlers
-  return `SubcommandOutcome { exitCode, stdout?, stderr? }` and
-  the dispatch entry calls `applyOutcome(_:) -> Never`. The two
-  `exit()` calls inside `runServer` are intentional (daemon
-  startup-fatal paths, no caller to test). Do NOT scatter `exit()`
-  across handlers.
+  domain-verb). **`config` domain** (settings; standalone, no daemon) —
+  `config --validate` (`--strict` / `--json`) / `config --show`
+  (`--json` / `--include-dropped`) / `config --doctor` (`--json`) /
+  `config --emit-schema` (config.toml INPUT JSON Schema, Draft-07, for
+  editor completion — emitted from the `ChordConfigSchema` descriptor;
+  regenerate the committed `config.schema.json` with
+  `chord config --emit-schema > config.schema.json`) /
+  `config --observe`. **`daemon` domain** (lifecycle; a control verb
+  with no daemon running exits `3`) — `daemon --reload` (`--dry-run`) /
+  `daemon --quit` / `daemon --pause` / `daemon --resume` /
+  `daemon --toggle` / `daemon --show` / `daemon --watch` /
+  `daemon --resign`. **`query` domain** (below). Top-level — `chord`
+  (runs the daemon) / `[<domain>] --help` (alias `-h`) / `--version`
+  (alias `-V`). Verbose logging is env-var-triggered (`CHORD_DEBUG=1`,
+  set by run.sh) — not a flag, so a brew / raw launch stays quiet.
+- **The grammar is one table: `ChordApp.grammar`**
+  ([Sources/ChordApp/Main.swift](Sources/ChordApp/Main.swift)), a sill
+  `CLIKit.Grammar`. CLIKit derives everything else from it — how argv
+  resolves, which handler runs, `--help` (whole and per domain), every
+  usage error (exit 2, one `chord: …` line ending in the help that
+  answers it) and the EXIT CODES table. The rules (one verb per domain;
+  a modifier only with the verbs that list it, never silently dropped;
+  a flag given twice is an error; a flag before any domain names the
+  domain that has it; nearest-name hints for a mistyped domain or flag;
+  values taken verbatim by arity) are sill's, written once in
+  `Sources/CLIKit/CLIKit.swift` and the adoption guide `docs/clikit.md`.
+  chord keeps the vocabulary, the summaries, what a value MEANS
+  (`--limit` must be a positive integer) and each handler. **To add a
+  flag, add it to the grammar** — never an `if argv.contains(...)` in
+  `main()`, and never a hand-written help line.
+- **Single `exit()` site: `CLIKit.finish`.** Handlers return a
+  `CLIKit.Outcome` (`.ok(text)` / `.fail(code, "chord: …")` /
+  `.code(n)` when the handler already printed); `main` calls
+  `CLIKit.dispatch` and hands the outcome to `CLIKit.finish`.
+  `CLIDispatchTests` dispatches argv without exiting. The two `exit()`
+  calls inside `runServer` are intentional (daemon startup-fatal paths,
+  no caller to test). Do NOT scatter `exit()` across handlers.
+- **Exit codes** — the family floor plus one code of chord's own:
+  `0` success · `1` the command failed (config.toml invalid or
+  unreadable, `--validate --strict` tripped, a `--doctor` verdict
+  failed, `--observe` / `--watch` / `--resign` could not run) · `2`
+  usage error · `3` no daemon running. `2` and `3` mean only that —
+  never reuse them for an app failure (help prints the floor's wording
+  for them).
 - **`daemon --pause` / `daemon --resume`** flip a single `pausedFlag` guarded by
   `pauseLock`, read from the tap callback's hot path before the
   matcher snapshot is even consulted. `daemon --pause` returns
@@ -835,13 +840,18 @@ stray instances before relaunching.
 - **`config --validate` is lenient by default; `--strict` is for CI**.
   Without `--strict`, drops are non-fatal (a typo in one binding
   doesn't fail the pipeline). With `--strict`, any warning or
-  drop exits `1`. The summary line always prints
-  `parsed: N bindings, M fallbacks; dropped: K, warnings: W` —
-  machine-readable enough for awk / grep until `config --show --json`
-  lands.
-- **`config --doctor`** reports Accessibility
-  (`Permissions.isAccessibilityTrusted()`), config, daemon
-  liveness. Exit 1 if any check fails.
+  drop exits `1`; a config.toml that cannot be read or parsed exits `1`
+  either way. The summary line always prints
+  `parsed: N bindings, M fallbacks; dropped: K, warnings: W` — for awk /
+  grep; `--json` is the machine form.
+- **`config --doctor`** is sill CLIKit's `DoctorReport` (the family's
+  one layout and `--json` shape): `✓` / `✗` verdicts for Accessibility
+  and Bindings (config.toml loads, nothing dropped), `·` facts for
+  Input Monitoring, the config file and the daemon. Exit 1 only when a
+  verdict fails — Input Monitoring is needed only by v-keys /
+  `[battery]`, a missing config is a valid empty daemon, and doctor runs
+  where no daemon is expected. Liveness is "the daemon answers on the
+  query socket", not the status file (which outlives the daemon).
 - **`daemon --reload` / `daemon --quit` talk to the running daemon over
   Distributed Notification Center** (`com.chord.app.control`, see
   [Sources/ChordApp/Control.swift](Sources/ChordApp/Control.swift))
@@ -980,8 +990,8 @@ applied to flags added to `chord <domain> --<verb> --…`:
   outright rather than warning-then-removing across two releases.
 - **Style preference (want / better — not must)**: each
   verb's modifiers should be **self-contained**. A modifier
-  flag belongs to one verb and is declared against it in the
-  domain's verb table (`configVerbs` / `daemonVerbs`,
+  flag belongs to one verb and is listed by it in the grammar
+  (`ChordApp.grammar`,
   [Sources/ChordApp/Main.swift](Sources/ChordApp/Main.swift)).
   Avoid:
   - **A global modifier-flag pool** (the pre-#63 design where
@@ -997,20 +1007,17 @@ applied to flags added to `chord <domain> --<verb> --…`:
 - **Shared spelling is OK when N verbs genuinely share the
   semantic**. `--json` legitimately means "machine-readable
   document" across `config --validate` / `config --show` (and
-  `config --doctor`); declaring it against each verb in the domain's
-  verb table is the documented form of the shared semantic,
-  not boilerplate to flatten.
+  `config --doctor`); listing it on each verb in the grammar is the
+  documented form of the shared semantic, not boilerplate to flatten.
 - **Don't invent a third style**. Today the only shapes are:
   - `chord <DOMAIN> --VERB` (the bare verb that selects the action)
-  - `chord <DOMAIN> --VERB --MODIFIER` (modifier flag declared for
-    that verb in the domain's verb table — `configVerbs` / `daemonVerbs`
-    / `queryVerbs`)
-  - `chord <DOMAIN> --VERB --MODIFIER VALUE` (space-separated value via
-    CLIKit's `.value` arity — first used by `query --recent-fires
-    --limit N`. The value-taking modifiers are listed in the domain's
-    `*ValueFlags` set; the value is consumed verbatim, so a `-`-leading
-    arg is a value, not a flag — the D0 hazard. Every other modifier is
-    still a bare boolean).
+  - `chord <DOMAIN> --VERB --MODIFIER` (a modifier the verb lists in
+    the grammar)
+  - `chord <DOMAIN> --VERB --MODIFIER VALUE` (space-separated value,
+    declared as the modifier's CLIKit arity, `.takes("N")` — first used
+    by `query --recent-fires --limit N`. The value is consumed verbatim,
+    so a `-`-leading arg is a value, not a flag — the D0 hazard. Every
+    other modifier is a bare boolean).
 
   Adding e.g. `chord <DOMAIN> --MODIFIER=value` (`=`-attached value),
   short-flag-clustering (`-sj` for `-s -j`), or positional
