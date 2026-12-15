@@ -456,11 +456,15 @@ verbs, giving a flag twice, or passing a flag outside its domain exits `2`
 (a mistyped flag or domain prints a "did you mean …?" hint). The three
 domains are `config` (settings; standalone, no daemon), `daemon`
 (lifecycle; a control verb with no daemon running exits `3`) and `query`
-(read-only live state as JSON; no daemon running exits `3`). Exit codes:
+(read-only live state as JSON; no daemon running exits `3`). A control verb
+prints nothing on success: it hands the command to the daemon and does not
+wait for it (`daemon --toggle` names the state it asked for). Exit codes:
 `0` ok / `1` the command failed (config.toml invalid or unreadable,
 `config --validate --strict` tripped, a `config --doctor` check failed,
-`--observe` / `--watch` / `--resign` could not run) / `2` usage / `3` no
-daemon running. Note `--show` exists in **both** the config and daemon
+`--observe` / `--watch` / `--resign` could not run, the running daemon did
+not answer a `query`) / `2` usage / `3` no daemon running. Only one daemon
+runs at a time: it holds `/tmp/chord.lock`, and a second `chord` exits `1`
+naming the pid that has it. Note `--show` exists in **both** the config and daemon
 domains and they differ: `config --show` lists the parsed config / bindings,
 while `daemon --show` prints the daemon's runtime status line. To read live
 runtime state structurally — current state-var values, recent fires — use

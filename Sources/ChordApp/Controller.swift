@@ -1,6 +1,7 @@
 import AppKit
 import ChordAdapterMacOS
 import ChordCore
+import DaemonKit
 import FileWatch
 import Foundation
 
@@ -742,39 +743,27 @@ public final class Controller {
         }
     }
 
+    /// Every command a client posts over the link (sill DaemonKit) reaches
+    /// this on the main actor. The switch is exhaustive, so a command the
+    /// CLI can post and the daemon does not handle cannot compile; a wire
+    /// string this build does not know (a newer client) is logged and
+    /// ignored. The token joins `observers`, which `stop()` removes.
     private func installControlIPC() {
-        let center = DistributedNotificationCenter.default()
         observers.append(
-            center.addObserver(
-                forName: Notification.Name(Control.reload),
-                object: nil, queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor in self?.reload() }
-            })
-        observers.append(
-            center.addObserver(
-                forName: Notification.Name(Control.quit),
-                object: nil, queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor in
+            ChordApp.link.observe { [weak self] message in
+                guard let command = ControlCommand(rawValue: message.command) else {
+                    log.line("control: unknown command \"\(message.command)\" — ignored")
+                    return
+                }
+                switch command {
+                case .reload: self?.reload()
+                case .quit:
                     self?.stop()
                     NSApp?.terminate(nil)
                     exit(0)
+                case .pause: self?.setPaused(true)
+                case .resume: self?.setPaused(false)
                 }
-            })
-        observers.append(
-            center.addObserver(
-                forName: Notification.Name(Control.pause),
-                object: nil, queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor in self?.setPaused(true) }
-            })
-        observers.append(
-            center.addObserver(
-                forName: Notification.Name(Control.resume),
-                object: nil, queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor in self?.setPaused(false) }
             })
     }
 

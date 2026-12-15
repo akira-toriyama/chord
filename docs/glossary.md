@@ -799,19 +799,25 @@ is that domain's help.
 |---|---|---|
 | `config --validate` | parse the config, report warnings/drops (accepts `--strict` / `--json`) | 0 / 1 (strict + issues, or the config does not parse) |
 | `config --show` | print the current parse result (accepts `--json` / `--include-dropped`) | 0 / 1 (the config does not parse) |
-| `config --doctor` | health report (sill `DoctorReport`; accepts `--json`): AX permission and bindings are verdicts; Input Monitoring, the config file and daemon liveness (the query socket answers) are facts | 0 / 1 (a verdict failed) |
+| `config --doctor` | health report (sill `DoctorReport`; accepts `--json`): AX permission and bindings are verdicts; Input Monitoring, the config file and daemon liveness (a process holds `/tmp/chord.lock`, with its pid) are facts — a lock file that cannot be read is a failed verdict | 0 / 1 (a verdict failed) |
 | `config --emit-schema` | print the config.toml INPUT JSON Schema (Draft-07) to stdout (for taplo completion; generated from the `ChordConfigSchema` descriptor. Regenerate the committed copy with `chord config --emit-schema > config.schema.json`) | 0 |
 | `config --observe` | stream pressed keycodes / mouse buttons / modifier sides live (discovery; nothing consumed) | 0 / 1 (no AX grant, tap failed) |
 
 ### `daemon` domain (lifecycle — mostly talks to the daemon over DNC; no daemon is exit 3)
+
+"No daemon" means no process holds `/tmp/chord.lock` (sill DaemonKit): the
+daemon locks it for its whole life, so the answer does not depend on how the
+daemon was started, and the status file or the query socket left by a dead
+daemon cannot stand in for it. A control verb prints nothing on success; it
+does not wait for the daemon to act.
 
 | Verb | Behavior | Exit code |
 |---|---|---|
 | `daemon --reload` | request a config reload (`--dry-run` diffs without IPC) | 0 / 3 (no daemon); `--dry-run` 0 / 1 (the config does not parse) |
 | `daemon --quit` | stop the daemon | 0 / 3 |
 | `daemon --pause` / `daemon --resume` | make every binding passthrough / restore | 0 / 3 |
-| `daemon --toggle` | flip pause/resume based on `/tmp/chord.status` | 0 / 3 |
-| `daemon --show` | print the contents of `/tmp/chord.status` | 0 / 3 |
+| `daemon --toggle` | flip pause/resume based on `/tmp/chord.status`; prints the state it asked for (`chord: paused` / `chord: resumed`) | 0 / 3 |
+| `daemon --show` | print the contents of `/tmp/chord.status` while a daemon runs | 0 / 3 |
 | `daemon --watch` | live per-event trace — truncate `/tmp/chord-watch.log` and `tail -F` it; the daemon writes only while the file exists | 0 / 1 (spawn failure) |
 | `daemon --resign` | re-sign + restart Chord.app after a brew sandbox (codesign + restart, not DNC) | 0 (signed; a failed restart is only a warning) / 1 (no Chord.app, no chord-dev identity, or codesign failed) |
 
@@ -824,10 +830,10 @@ the parsed config's `chord.bindings.v4`).
 
 | Verb | Behavior | Exit code |
 |---|---|---|
-| `query --status` | live state (paused / ax-granted / uptime / config-loaded-at) | 0 / 3 (no daemon) |
-| `query --vars` | current state-variable values | 0 / 3 |
-| `query --loaded-bindings` | binding / fallback / alias counts | 0 / 3 |
-| `query --recent-fires [--limit N]` | recently fired bindings (newest first; `--limit N` caps the count = chord's only value-taking modifier) | 0 / 3 |
+| `query --status` | live state (paused / ax-granted / uptime / config-loaded-at) | 0 / 1 (the running daemon did not answer) / 3 (no daemon) |
+| `query --vars` | current state-variable values | 0 / 1 / 3 |
+| `query --loaded-bindings` | binding / fallback / alias counts | 0 / 1 / 3 |
+| `query --recent-fires [--limit N]` | recently fired bindings (newest first; `--limit N` caps the count = chord's only value-taking modifier) | 0 / 1 / 3 |
 
 ### Dispatch contract
 

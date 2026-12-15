@@ -820,8 +820,9 @@ stray instances before relaunching.
 - **Exit codes** — the family floor plus one code of chord's own:
   `0` success · `1` the command failed (config.toml invalid or
   unreadable, `--validate --strict` tripped, a `--doctor` verdict
-  failed, `--observe` / `--watch` / `--resign` could not run) · `2`
-  usage error · `3` no daemon running. `2` and `3` mean only that —
+  failed, `--observe` / `--watch` / `--resign` could not run, the
+  running daemon did not answer a `query`) · `2` usage error · `3` no
+  daemon running. `2` and `3` mean only that —
   never reuse them for an app failure (help prints the floor's wording
   for them).
 - **`daemon --pause` / `daemon --resume`** flip a single `pausedFlag` guarded by
@@ -831,12 +832,13 @@ stray instances before relaunching.
   the daemon stays AX-granted and the keystroke cost is one bool
   check + one mutex acquire. Intended for screencasts / games /
   Zoom screen-sharing where chord shouldn't be eating input.
-- **`daemon --toggle`** is sugar: reads the daemon's status file, looks
-  for "paused" / "resumed", and posts the opposite DNC
-  notification. Implemented entirely on the client side — no new
-  IPC channel. The status file is updated by the server on every
-  transition, so a fast `chord daemon --toggle` ↔ `chord daemon --toggle`
-  loop stays consistent.
+- **`daemon --toggle`** is sugar: reads the running daemon's status
+  file, looks for "paused", posts the opposite command and prints the
+  state it asked for (`chord: paused` / `chord: resumed`). Implemented
+  entirely on the client side — no new IPC channel. The status file is
+  updated by the server on every transition, so a fast
+  `chord daemon --toggle` ↔ `chord daemon --toggle` loop stays
+  consistent.
 - **`config --validate` is lenient by default; `--strict` is for CI**.
   Without `--strict`, drops are non-fatal (a typo in one binding
   doesn't fail the pipeline). With `--strict`, any warning or
@@ -850,19 +852,38 @@ stray instances before relaunching.
   Input Monitoring, the config file and the daemon. Exit 1 only when a
   verdict fails — Input Monitoring is needed only by v-keys /
   `[battery]`, a missing config is a valid empty daemon, and doctor runs
-  where no daemon is expected. Liveness is "the daemon answers on the
-  query socket", not the status file (which outlives the daemon).
-- **`daemon --reload` / `daemon --quit` talk to the running daemon over
-  Distributed Notification Center** (`com.chord.app.control`, see
-  [Sources/ChordApp/Control.swift](Sources/ChordApp/Control.swift))
-  — same pattern as facet / wand. Don't invent a different IPC **for
-  control** (the write-only verbs). They exit `3` if no daemon is running.
+  where no daemon is expected. The daemon line is sill DaemonKit's
+  `doctorCheck()`: liveness is the lock (below), not the status file
+  (which outlives the daemon) and not the query socket; a lock file that
+  cannot be read fails the report.
+- **Liveness is a lock, not a guess** (sill `DaemonKit`, sill
+  `docs/daemon-link.md`). `runServer` claims `/tmp/chord.lock` (`flock`,
+  held until the process ends, however it ends) before anything else; a
+  second daemon is refused with exit 1 and the holder's pid. Every client
+  verb that needs the daemon asks the lock first (`requireRunning`): no
+  holder is exit 3 with the family's message, whatever the status file or
+  the query socket say. The claim lives in `runServer`, never in
+  `Controller.start()`: test suites start Controllers in-process, and a
+  claim there would make the CLI tests see a daemon.
+- **The control verbs (`daemon --reload` / `--quit` / `--pause` /
+  `--resume` / `--toggle`) talk to the running daemon over Distributed
+  Notification Center** through `ChordApp.link` (sill DaemonKit, see
+  [Sources/ChordApp/Control.swift](Sources/ChordApp/Control.swift)): the
+  notification name is `com.chord.app.control` (frozen) and the object is
+  a `ControlCommand` — the verb's stem (`reload`). Same wire as perch /
+  wand / facet. Don't invent a different IPC **for control** (the
+  write-only verbs). A post is fire-and-forget: success is exit 0 with no
+  output, and nothing waits for the daemon to act. They exit `3` if no
+  daemon is running. chord 4.x posted the command as the notification
+  name (`chord.reload`) and took the status file's mtime as the ack;
+  chord 5.0.0 dropped both, so a 4.x daemon does not hear a 5.x CLI.
 - **`daemon --show` is one-way the other direction**: DNC can't reply,
   so the daemon rewrites a small status file
   (`/tmp/chord.status`) on start / reload / each fired binding,
-  and `daemon --show` just reads it. The file is enough **for that one
-  scalar status line** — don't reach for request/response just to read
-  pause state.
+  and `daemon --show` just reads it — only while a daemon holds the
+  lock, because the file outlives the daemon (no daemon is exit 3). The
+  file is enough **for that one scalar status line** — don't reach for
+  request/response just to read pause state.
 - **`chord query --…` is the read-only request/response channel** — the
   deliberate exception to "don't invent an IPC", for structured runtime
   state the scalar status file can't carry: live state-var values (keyed
@@ -871,7 +892,9 @@ stray instances before relaunching.
   [QuerySchema](Sources/ChordCore/QuerySchema.swift), wire version
   `chord.query.v1`); the daemon listens on a serial queue
   ([QueryServer.swift](Sources/ChordApp/QueryServer.swift)) and replies
-  with one JSON document, never touching the tap hot path. The three IPC
+  with one JSON document, never touching the tap hot path. A `query`
+  verb asks the lock first (no daemon is exit 3); a running daemon that
+  does not answer on the socket is exit 1. The three IPC
   shapes are split by direction + payload and must stay that way:
   **control** (reload / quit / pause) is write-only DNC; the **one scalar
   status line** is the status file; **structured reads** are the query
@@ -1077,7 +1100,8 @@ re-confirmation.
   string — same workaround facet uses.
 - [Distributed Notification Center](https://developer.apple.com/documentation/foundation/distributednotificationcenter)
   *(reviewed 2026-05-24)* — the IPC chord uses for **control**
-  (`daemon --reload` / `daemon --quit`). Fire-and-forget; the status file at
+  (`daemon --reload` / `daemon --quit`), through sill DaemonKit's
+  `post` / `observe`. Fire-and-forget; the status file at
   `/tmp/chord.status` is the scalar reverse channel. Same pattern as
   facet / wand; don't invent a separate request/response IPC **for
   control**. Read-only structured state is the documented exception —
@@ -1192,8 +1216,10 @@ target wiring: [Package.swift](Package.swift) is the truth.
   chord is headless, so it consumes no theming — only pure atoms:
   `CLIKit` (the CLI grammar), `ConfigSchema` (the descriptor types + the
   Draft-07 lowering behind `config --emit-schema`), `LogKit` (the process
-  logger) and `FileWatch` (the config auto-reload watcher). Those four
-  products are what [Package.swift](Package.swift) declares, and the only
+  logger), `FileWatch` (the config auto-reload watcher) and `DaemonKit`
+  (the daemon's link to its CLI: the lock, the control post, the status
+  file). Those five products are what [Package.swift](Package.swift)
+  declares, and the only
   sill modules any `import` in `Sources/` names — which is why sill's
   theming majors cross for free here.
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —

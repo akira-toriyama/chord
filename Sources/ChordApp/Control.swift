@@ -1,67 +1,67 @@
 import ChordCore
+import DaemonKit
 import Foundation
 
-/// IPC between the chord daemon and its own CLI clients (`chord
-/// daemon --reload`, `chord daemon --quit`). Same pattern as facet /
-/// wand — Distributed Notification Center, fire-and-forget. The
-/// daemon is the listener; clients post and exit.
-///
-/// `daemon --show` is one-way the other direction: DNC has no reply
-/// channel, so the daemon writes a small status file at
-/// [statusPath] on start / reload / each dispatch, and `daemon --show`
-/// just reads it.
-///
-/// [query] is the THIRD shape: a read-only request/response over the
-/// AF_UNIX socket at [QuerySchema.socketPath], for structured runtime
-/// state the scalar status file can't carry (live vars, counts,
-/// recent-fires history). Control stays write-only (DNC); the status
-/// file stays the one scalar line; structured reads use the query
-/// socket. See chord's CLAUDE.md §IPC.
+// IPC between the chord daemon and its own CLI. Three shapes, split by
+// direction and payload (chord's CLAUDE.md §CLI surface):
+//
+//   • CONTROL (`daemon --reload` / `--quit` / `--pause` / `--resume` /
+//     `--toggle`) is write-only, over the link below: a client verb checks
+//     that a daemon holds `/tmp/chord.lock`, then posts one command; the
+//     daemon's `Controller.installControlIPC` reacts on the main actor.
+//   • The ONE SCALAR STATUS LINE is the status file the daemon rewrites on
+//     start / reload / pause / each dispatch (`Control.writeStatus`), read
+//     by `daemon --show` and `daemon --toggle` while a daemon runs.
+//   • STRUCTURED READS (`chord query --…`) are the AF_UNIX
+//     request/response socket at [QuerySchema.socketPath] (`Control.query`).
+
+extension ChordApp {
+    /// The daemon's link to its own CLI (sill DaemonKit, sill
+    /// docs/daemon-link.md): liveness by the lock the daemon holds, the
+    /// DistributedNotificationCenter name commands travel on, and the
+    /// status file. The DNC name and the status path are FROZEN (the lock
+    /// path is DaemonKit's default, `/tmp/chord.lock`).
+    static let link = DaemonLink(app: "chord", controlName: "com.chord.app.control")
+}
+
+/// The commands a client posts to the running daemon, and the vocabulary
+/// the daemon's control observer switches over — one list, so a command the
+/// daemon does not handle cannot compile. Each is the verb's stem
+/// (`daemon --reload` posts `reload`); `rawValue` is the wire string and is
+/// FROZEN from chord 5.0.0 on. chord 4.x and earlier posted the command as
+/// the notification NAME (`chord.reload`, with `com.chord.app.control` as
+/// the object), so a 4.x daemon and a 5.x CLI do not reach each other —
+/// restart the daemon after upgrading.
+enum ControlCommand: String, CaseIterable, Sendable {
+    case reload, quit, pause, resume
+
+    /// The `daemon` verb that posts this command.
+    var verb: String { "--\(rawValue)" }
+}
+
 public enum Control {
-    public static let center = "com.chord.app.control"
-    public static let reload = "chord.reload"
-    public static let quit = "chord.quit"
-    public static let pause = "chord.pause"
-    public static let resume = "chord.resume"
 
-    public static let statusPath = "/tmp/chord.status"
-
-    /// Wait briefly to see if the daemon actually acted on a posted
-    /// notification by watching the status file's mtime.
-    public static func postAndWait(_ name: String, timeout: TimeInterval = 2.0)
-        -> Bool
-    {
-        let before = mtime(statusPath)
-        DistributedNotificationCenter.default().postNotificationName(
-            Notification.Name(name),
-            object: center,
-            userInfo: nil,
-            deliverImmediately: true)
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.05)
-            if mtime(statusPath) > before { return true }
-        }
-        return false
-    }
-
+    /// Rewrite the daemon's status file with one line:
+    /// `<ISO-8601 time>\t<status>`. `daemon --toggle` reads "paused" from
+    /// it, so a paused daemon's status starts with `paused `. Called from the
+    /// tap thread too (each fired binding); the write is atomic.
     public static func writeStatus(_ status: String) {
         let line = "\(ISO8601DateFormatter().string(from: Date()))\t\(status)\n"
-        try? line.write(toFile: statusPath, atomically: true, encoding: .utf8)
-    }
-
-    public static func readStatus() -> String? {
-        try? String(contentsOfFile: statusPath, encoding: .utf8)
+        do {
+            try ChordApp.link.writeStatus(line)
+        } catch {
+            log.line("status: cannot write \(ChordApp.link.statusPath) — \(error)")
+        }
     }
 
     /// Read-only query to the running daemon over the AF_UNIX
     /// request/response socket ([QuerySchema.socketPath]). Sends one
     /// request line, reads the JSON reply to EOF, returns it verbatim
-    /// (the daemon owns the wire format). Returns nil when no daemon is
-    /// listening — a missing socket file OR a refused connect (a stale
-    /// socket after a crash) both mean "not running" → the caller maps
-    /// it to exit 3. A short socket timeout caps a wedged daemon, same
-    /// don't-block-forever discipline as [postAndWait].
+    /// (the daemon owns the wire format). Returns nil when nothing answers:
+    /// a missing socket file, a refused connect (a stale socket after a
+    /// crash), or no reply within `timeout` — a short socket timeout caps
+    /// a wedged daemon, so a query never blocks forever. Whether a daemon
+    /// runs at all is the link's answer, asked first (`requireRunning`).
     public static func query(
         _ request: QuerySchema.Request,
         timeout: TimeInterval = 2.0
@@ -75,7 +75,7 @@ public enum Control {
         let connected = withUnsafePointer(to: addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, len) }
         }
-        guard connected == 0 else { return nil }  // ENOENT / ECONNREFUSED → no daemon
+        guard connected == 0 else { return nil }  // ENOENT / ECONNREFUSED → no answer
 
         var tv = timeval(tv_sec: Int(timeout), tv_usec: 0)
         setsockopt(
@@ -113,13 +113,5 @@ public enum Control {
         }
         guard !out.isEmpty else { return nil }
         return String(decoding: out, as: UTF8.self)
-    }
-
-    private static func mtime(_ path: String) -> TimeInterval {
-        guard
-            let attrs = try? FileManager.default
-                .attributesOfItem(atPath: path)
-        else { return 0 }
-        return (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
     }
 }
