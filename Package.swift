@@ -73,7 +73,7 @@ let package = Package(
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
                  .upToNextMajor(from: "3.0.0")),
         // sill — the shared swift-app-family library (atelier). chord is NOT
-        // a theme consumer (no Palette / Effects / PaletteKit); it takes four
+        // a theme consumer (no Palette / Effects / PaletteKit); it takes five
         // pure atoms, all Foundation-only:
         //   CLIKit        the family's command-line grammar: `ChordApp.grammar`
         //                 is one table from which CLIKit derives resolve,
@@ -83,11 +83,16 @@ let package = Package(
         //                 `config --emit-schema`.
         //   LogKit        the process logger (`/tmp/chord.log`, CHORD_DEBUG).
         //   FileWatch     the config auto-reload watcher.
+        //   DaemonKit     the daemon's link to its CLI (`ChordApp.link`):
+        //                 liveness by a locked /tmp/chord.lock, the DNC
+        //                 control post, the status file (sill#249;
+        //                 docs/daemon-link.md in sill).
         //
-        // Floor 10.0.0 — the CLIKit major (sill#246: the Grammar table,
-        // Outcome, DoctorReport; the v9 tokenizer API is gone). COUPLED to
-        // the toml-edit floor above (sill >= 8.1.0 requires toml-edit 3.x —
-        // the two only resolve together).
+        // Floor 10.3.0 — the first tag with DaemonKit. 10.0.0 was the CLIKit
+        // major (sill#246: the Grammar table, Outcome, DoctorReport; the v9
+        // tokenizer API is gone). COUPLED to the toml-edit floor above
+        // (sill >= 8.1.0 requires toml-edit 3.x — the two only resolve
+        // together).
         //
         // Nothing theme-shaped is linked, which is why crossing sill 2
         // through 9 cost nothing here: those majors landed in the theming
@@ -96,7 +101,7 @@ let package = Package(
         // ThemeKit's icons moving into source). Package.resolved locks the
         // exact commit.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.0.0")),
+                 .upToNextMinor(from: "10.3.0")),
     ],
     targets: [
         .target(
@@ -132,6 +137,10 @@ let package = Package(
                 // waits for a missing file, trailing debounce). The
                 // Controller owns it; Core stays free of file-system sources.
                 .product(name: "FileWatch", package: "sill"),
+                // DaemonKit: the daemon's link to its CLI. runServer claims
+                // /tmp/chord.lock, the Controller observes the control
+                // commands, a client verb checks the lock before it posts.
+                .product(name: "DaemonKit", package: "sill"),
             ]),
         .testTarget(name: "ChordCoreTests", dependencies: ["ChordCore"]),
         .testTarget(
@@ -144,6 +153,7 @@ let package = Package(
             dependencies: [
                 "ChordCore", "ChordAdapterTest", "ChordApp",
                 .product(name: "CLIKit", package: "sill"),
+                .product(name: "DaemonKit", package: "sill"),
             ]),
     ]
 )

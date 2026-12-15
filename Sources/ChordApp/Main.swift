@@ -2,6 +2,7 @@ import AppKit
 import ChordAdapterMacOS
 import ChordCore
 import CLIKit
+import DaemonKit
 import Foundation
 
 /// `@main enum ChordApp` (not a top-level `main.swift`) — keeps
@@ -103,7 +104,8 @@ enum ChordApp {
         exitCodes: [
             1: "the command failed (stderr says why): config.toml is invalid or\n"
                 + "unreadable, --validate --strict found warnings / drops, a\n"
-                + "--doctor check failed, or --observe / --watch / --resign could not run"
+                + "--doctor check failed, --observe / --watch / --resign could not\n"
+                + "run, or the running daemon did not answer a query"
         ],
         footer: """
             ENVIRONMENT
@@ -152,51 +154,53 @@ enum ChordApp {
 
     // MARK: - daemon domain (lifecycle)
 
-    /// The `Control.*` wire names are unchanged, so a new CLI drives an old
-    /// daemon and vice versa.
+    /// The control verbs: each checks that a daemon holds the lock (exit 3
+    /// with the family's message when none does), posts its command over
+    /// the link and exits 0 with no output. A post is fire-and-forget; the
+    /// daemon's status line (`daemon --show`) says what it did.
     @MainActor
     private static func reload(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
         if inv.has("--dry-run") { return .code(runReloadDryRun()) }
-        return control(Control.reload, label: "reloaded")
+        return link.send(ControlCommand.reload.rawValue)
     }
 
     @MainActor
     private static func quit(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        control(Control.quit, label: "quit")
+        link.send(ControlCommand.quit.rawValue)
     }
 
     @MainActor
     private static func pause(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        control(Control.pause, label: "paused")
+        link.send(ControlCommand.pause.rawValue)
     }
 
     @MainActor
     private static func resume(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        control(Control.resume, label: "resumed")
+        link.send(ControlCommand.resume.rawValue)
     }
 
-    /// `daemon --toggle` reads the last status line and flips paused ↔
-    /// resumed. The daemon (`Control.writeStatus`) always prefixes an
-    /// ISO8601 timestamp + tab and the paused payload is
-    /// "paused bindings=N", so a `"\tpaused "` substring is the only
-    /// signal of paused state — `--resume` and `fired …` both overwrite
-    /// the line.
+    /// `daemon --toggle` reads the running daemon's status line and posts
+    /// the opposite of what it says, then names the state it asked for
+    /// (`chord: paused` / `chord: resumed`) — a hotkey script's only way to
+    /// learn which way it flipped. The daemon (`Control.writeStatus`) always
+    /// prefixes an ISO8601 timestamp + tab and the paused payload is
+    /// "paused bindings=N", so a `"\tpaused "` substring is the only signal
+    /// of paused state — `--resume` and `fired …` both overwrite the line.
     @MainActor
     private static func toggle(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        let isPaused = (Control.readStatus() ?? "").contains("\tpaused ")
-        return control(
-            isPaused ? Control.resume : Control.pause,
-            label: isPaused ? "resumed" : "paused")
+        if let refused = link.requireRunning() { return refused }
+        let isPaused = (link.readStatus() ?? "").contains("\tpaused ")
+        let command: ControlCommand = isPaused ? .resume : .pause
+        link.post(command.rawValue)
+        return .ok("chord: \(isPaused ? "resumed" : "paused")")
     }
 
-    /// `daemon --show` writes the verbatim last status line (no extra
-    /// newline — the file already ends with one when it has content).
+    /// `daemon --show` writes the running daemon's last status line
+    /// verbatim. With no daemon it is exit 3: the file outlives the daemon
+    /// and would describe a dead one.
     @MainActor
     private static func showStatus(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        guard let s = Control.readStatus() else {
-            return .fail(CLIKit.ExitCode.daemonNotRunning, "chord: no status file")
-        }
-        return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: s)
+        link.showStatus()
     }
 
     @MainActor
@@ -209,23 +213,14 @@ enum ChordApp {
         .code(runResign())
     }
 
-    /// Shared body of the control verbs: post a `Control` notification to
-    /// the running daemon and wait for its ack (the status file's mtime).
-    /// The labelled success goes to stdout ("chord: \(label)"); no daemon
-    /// is exit 3.
-    private static func control(_ message: String, label: String) -> CLIKit.Outcome {
-        Control.postAndWait(message)
-            ? .ok("chord: \(label)")
-            : .fail(CLIKit.ExitCode.daemonNotRunning, "chord: no daemon running")
-    }
-
     // MARK: - query domain (read-only, over the AF_UNIX query socket)
 
     /// `query` domain — read-only live state over the AF_UNIX
     /// request/response socket. The verb stem IS the wire endpoint
     /// (`--vars` → `vars`), so CLI and protocol can't drift. Output is
-    /// the daemon's JSON reply verbatim (chord.query.v1); exit 3 if no
-    /// daemon is listening. DISTINCT from `daemon --show` (the one-line
+    /// the daemon's JSON reply verbatim (chord.query.v1); exit 3 when no
+    /// daemon holds the lock, exit 1 when the running daemon does not
+    /// answer on the socket. DISTINCT from `daemon --show` (the one-line
     /// status file) and `config --show --json` (the parsed-config
     /// OUTPUT) — this is daemon runtime state.
     @MainActor
@@ -246,8 +241,12 @@ enum ChordApp {
             }
             limit = n
         }
+        if let refused = link.requireRunning() { return refused }
         guard let reply = Control.query(QuerySchema.Request(endpoint: endpoint, limit: limit))
-        else { return .fail(CLIKit.ExitCode.daemonNotRunning, "chord: no daemon running") }
+        else {
+            return .fail(
+                1, "chord: the daemon is running but did not answer on \(QuerySchema.socketPath)")
+        }
         // The daemon's reply already ends with a newline.
         return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: reply)
     }
@@ -256,12 +255,26 @@ enum ChordApp {
     //
     // Unlike the CLI handlers above this is the long-running path;
     // exit() inside runServer is reserved for startup-fatal conditions
-    // (no Accessibility grant, Controller refuses to start) and is
+    // (another daemon holds the lock, no Accessibility grant, Controller
+    // refuses to start) and is
     // intentionally NOT routed through CLIKit.finish — there is no caller
     // to test, and a real app.run() never returns anyway.
 
     @MainActor
     private static func runServer() {
+        // Become THE daemon before anything a second one would fight over
+        // (the event taps, the query socket, the status file): hold
+        // /tmp/chord.lock for the life of the process (sill DaemonKit).
+        // While another chord daemon holds it, this one exits 1 and says
+        // which pid has it.
+        do {
+            try link.claim(trace: { log.line("daemon-link: \($0)") })
+        } catch {
+            log.line("chord: \(error) — exiting")
+            fputs("chord: \(error)\n", stderr)
+            exit(1)
+        }
+
         // Best-effort: refresh the config.schema.json sidecar next to the user
         // config so `#:schema ./config.schema.json` resolves for taplo.
         // Idempotent + non-fatal (see ChordConfigSchema.installSchema).
@@ -593,15 +606,10 @@ enum ChordApp {
             checks.append(.verdict(false, "Bindings", "config.toml does not load: \(error)"))
         }
 
-        // Liveness = the daemon answers on its query socket (2 s timeout).
-        // The status file cannot say it: it outlives the daemon.
-        let alive = Control.query(QuerySchema.Request(endpoint: .status, limit: nil)) != nil
-        checks.append(
-            .info(
-                "Daemon",
-                alive
-                    ? "running"
-                    : "not running (no answer on \(QuerySchema.socketPath)) — start with `chord`"))
+        // Liveness is the lock the daemon holds (sill DaemonKit): running
+        // (with its pid) or not is a fact; a lock file that cannot be read
+        // fails the report.
+        checks.append(link.doctorCheck())
 
         return CLIKit.DoctorReport("chord doctor", checks)
     }

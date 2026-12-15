@@ -1,16 +1,18 @@
 import CLIKit
+import DaemonKit
 import Foundation
 import Testing
 @testable import ChordApp
 @testable import ChordCore
 
-// Free helpers. The `.disabled(if:)` traits below evaluate their condition
-// without a suite instance, so the checks must live outside the type.
-private func daemonStatusFileExists() -> Bool {
-    FileManager.default.fileExists(atPath: Control.statusPath)
-}
-private func querySocketExists() -> Bool {
-    FileManager.default.fileExists(atPath: QuerySchema.socketPath)
+// Free helper. The `.disabled(if:)` traits below evaluate their condition
+// without a suite instance, so the check must live outside the type.
+// A daemon is running exactly when a process holds /tmp/chord.lock; a
+// `Controller` a sibling suite starts in this process never claims it
+// (only `runServer` does), so its status file and query socket cannot
+// make these tests see a daemon.
+private func chordDaemonMayRun() -> Bool {
+    (try? ChordApp.link.probe()) != .notRunning
 }
 
 /// chord's command line through sill CLIKit: `ChordApp.grammar` resolved and
@@ -261,50 +263,48 @@ private func querySocketExists() -> Bool {
         #expect(run(["daemon", "--reload", "--dry-run"])?.exitCode != 3)
     }
 
+    // MARK: - the link to the daemon (sill DaemonKit)
+
+    /// The DNC name and the status path are FROZEN wire; the commands are
+    /// each verb's stem (chord 5.0.0 moved them off the notification name).
+    @Test func theLinkKeepsTheFrozenNames() {
+        #expect(ChordApp.link.app == "chord")
+        #expect(ChordApp.link.controlName == "com.chord.app.control")
+        #expect(ChordApp.link.statusPath == "/tmp/chord.status")
+        #expect(ChordApp.link.lockPath == "/tmp/chord.lock")
+        #expect(ControlCommand.allCases.map(\.rawValue) == ["reload", "quit", "pause", "resume"])
+    }
+
+    /// Every `daemon` verb that talks to the daemon posts exactly its own
+    /// command: `daemon --<command>`.
+    @Test func everyControlCommandIsADaemonVerb() throws {
+        let daemon = try #require(ChordApp.grammar.domains.first { $0.name == "daemon" })
+        for command in ControlCommand.allCases {
+            #expect(daemon.verbs.contains { $0.flag == command.verb }, "\(command)")
+        }
+    }
+
     // MARK: - handlers with no daemon running (exit 3)
 
-    /// The control verbs post a `Control` notification and wait for the
-    /// daemon's ack (status-file mtime). With no daemon the wait times out.
-    @Test(
-        .disabled(
-            if: daemonStatusFileExists(),
-            "host has /tmp/chord.status — assume daemon may be live"))
-    func quitWithoutDaemonReportsNoDaemonRunning() {
-        let out = run(["daemon", "--quit"])
-        #expect(out?.exitCode == 3)
-        #expect(out?.stderr == "chord: no daemon running\n")
-    }
-
-    /// `daemon --show` reports exit 3 when there is no status file.
-    ///
-    /// Start-clean precondition: a sibling suite that constructs a real
-    /// `Controller` (e.g. ControllerSpineTests) writes `/tmp/chord.status` via
-    /// `Control.writeStatus` and never removes it, so depending on parallel
-    /// test ORDER this test could otherwise read that leftover and see exit 0.
-    /// The `.disabled(if:)` guard already established no REAL daemon at
-    /// discovery, so any status file present now is test pollution — safe to
-    /// clear.
-    @Test(
-        .disabled(
-            if: daemonStatusFileExists(),
-            "host has /tmp/chord.status — would consume real status"))
-    func showWithoutFileReportsExit3() {
-        try? FileManager.default.removeItem(atPath: Control.statusPath)
-        let out = run(["daemon", "--show"])
-        #expect(out?.exitCode == 3)
-        #expect(out?.stderr == "chord: no status file\n")
-    }
-
-    @Test(
-        .disabled(
-            if: querySocketExists(),
-            "host has the query socket — a daemon may answer"))
-    func queryWithoutDaemonReportsExit3() {
-        let out = run(["query", "--status"])
-        #expect(out?.exitCode == 3)
-        #expect(out?.stderr == "chord: no daemon running\n")
-        // A well-formed `--limit` gets past the handler's check: the only
-        // failure left is the missing daemon, never a usage error.
-        #expect(run(["query", "--recent-fires", "--limit", "10"])?.exitCode == 3)
+    /// Every verb that needs the daemon refuses with exit 3 and the family's
+    /// message when no process holds the lock — before posting or reading
+    /// anything. Skipped where a chord daemon may run (`daemon --quit`
+    /// would stop it).
+    @Test(.disabled(if: chordDaemonMayRun(), "a chord daemon may be running on this host"))
+    func everyDaemonVerbRefusesWithoutADaemon() {
+        let refused = CLIKit.Outcome.fail(
+            CLIKit.ExitCode.daemonNotRunning,
+            "chord: no daemon running — start it with `chord` (or `CHORD_DEBUG=1 chord`) first")
+        let argvs = [
+            ["daemon", "--reload"], ["daemon", "--quit"], ["daemon", "--pause"],
+            ["daemon", "--resume"], ["daemon", "--toggle"], ["daemon", "--show"],
+            ["query", "--status"], ["query", "--vars"], ["query", "--loaded-bindings"],
+            // A well-formed `--limit` gets past the handler's check: the only
+            // failure left is the missing daemon, never a usage error.
+            ["query", "--recent-fires", "--limit", "10"]
+        ]
+        for argv in argvs {
+            #expect(run(argv) == refused, "\(argv)")
+        }
     }
 }
