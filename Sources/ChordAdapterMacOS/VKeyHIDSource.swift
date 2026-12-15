@@ -113,7 +113,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
         self.handler = handler
         self.batteryHandler = battery
         if manager != nil {
-            Log.line("vkey-hid: already installed")
+            log.line("vkey-hid: already installed")
             return
         }
 
@@ -159,7 +159,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
             releaseBuffers()
             self.handler = nil
             self.batteryHandler = nil
-            Log.line(
+            log.line(
                 String(
                     format: "vkey-hid: IOHIDManagerOpen failed (0x%08X) — "
                         + "Input Monitoring denied?", UInt32(bitPattern: r)))
@@ -167,13 +167,13 @@ public final class VKeyHIDSource: @unchecked Sendable {
         }
         self.manager = mgr
         if r != kIOReturnSuccess {
-            Log.line(
+            log.line(
                 String(
                     format: "vkey-hid: IOHIDManagerOpen reported 0x%08X for a matched "
                         + "device — continuing, each device reports on its own match",
                     UInt32(bitPattern: r)))
         }
-        Log.line(
+        log.line(
             String(
                 format: "vkey-hid: installed (matching VID=0x%04X PID=0x%04X "
                     + "product=\"%@\", reportIDs=0x%02X/0x%02X)",
@@ -192,7 +192,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
         manager = nil
         handler = nil
         batteryHandler = nil
-        Log.line("vkey-hid: stopped")
+        log.line("vkey-hid: stopped")
     }
 
     /// Frees every buffer, armed or parked. Only after the manager is closed
@@ -219,14 +219,14 @@ public final class VKeyHIDSource: @unchecked Sendable {
         let product: String? = VKeyHIDSource.property(device, kIOHIDProductKey)
         let serial: String = VKeyHIDSource.property(device, kIOHIDSerialNumberKey) ?? "?"
         guard product == VKeyHIDSource.productName else {
-            Log.line(
+            log.line(
                 "vkey-hid: ignoring ZMK device \"\(product ?? "?")\" (serial \(serial)) "
                     + "— not \"\(VKeyHIDSource.productName)\"")
             return
         }
         let label = "\(VKeyHIDSource.productName) (serial \(serial))"
         guard openResult == kIOReturnSuccess else {
-            Log.line(
+            log.line(
                 String(
                     format: "vkey-hid: %@ matched but could not be opened (0x%08X) — "
                         + "Input Monitoring denied? (grant chord under System Settings → "
@@ -239,7 +239,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
         }
         let key = ObjectIdentifier(device)
         if let slot = slots[key] {
-            Log.debug("vkey-hid: \(slot.label) matched again — already armed")
+            log.debug("vkey-hid: \(slot.label) matched again — already armed")
             return
         }
         let reported: Int? = VKeyHIDSource.property(device, kIOHIDMaxInputReportSizeKey)
@@ -251,7 +251,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
             // report is the 3-byte battery one, so both still work off a
             // minimal buffer; anything longer is clamped, and ignored anyway.
             maxLength = 3
-            Log.line("vkey-hid: \(label) reports no MaxInputReportSize — arming a 3-byte buffer")
+            log.line("vkey-hid: \(label) reports no MaxInputReportSize — arming a 3-byte buffer")
         }
         let buffer = takeBuffer(capacity: maxLength)
         slots[key] = Slot(device: device, buffer: buffer, label: label)
@@ -259,7 +259,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
         IOHIDDeviceRegisterInputReportCallback(
             device, buffer.baseAddress!, buffer.count,
             VKeyHIDSource.inputReportCallback, ctx)
-        Log.line(
+        log.line(
             "vkey-hid: matched \(label), input-report callback armed "
                 + "(MaxInputReportSize=\(maxLength), buffer=\(buffer.count) B)")
     }
@@ -271,7 +271,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
             return
         }
         spareBuffers.append(slot.buffer)
-        Log.line("vkey-hid: \(slot.label) removed")
+        log.line("vkey-hid: \(slot.label) removed")
     }
 
     /// A parked buffer that fits, else a fresh zeroed one. A spare too small
@@ -304,14 +304,14 @@ public final class VKeyHIDSource: @unchecked Sendable {
         guard let slot = slots[ObjectIdentifier(device)] else {
             // Only a report that was queued before its device's removal can
             // land here; bounded by that device's queue, so per-event logging.
-            Log.debug("vkey-hid: report from a device that is not armed — dropped")
+            log.debug("vkey-hid: report from a device that is not armed — dropped")
             return
         }
         switch reportID {
         case UInt32(VKeyHIDSource.reportID):
             guard report.count >= 2 else { return }
             let selector = report[1]
-            Log.debug("vkey-hid: selector=\(selector) from \(slot.label)")
+            log.debug("vkey-hid: selector=\(selector) from \(slot.label)")
             handler?(selector)
         case UInt32(VKeyHIDSource.batteryReportID):
             guard report.count >= 3 else { return }
@@ -320,7 +320,7 @@ public final class VKeyHIDSource: @unchecked Sendable {
             // Always logged, not debug-gated: a half's level changes a few
             // times an hour at most, and the log is the only place the
             // levels are visible (chord draws nothing).
-            Log.line("vkey-hid: battery source=\(source) level=\(level)% from \(slot.label)")
+            log.line("vkey-hid: battery source=\(source) level=\(level)% from \(slot.label)")
             batteryHandler?(source, level)
         default:
             return

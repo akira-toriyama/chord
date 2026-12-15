@@ -36,7 +36,7 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
         handler: @escaping @Sendable (InputEvent) -> EventOutcome
     ) throws {
         if tap != nil {
-            Log.line("event-tap: already installed")
+            log.line("event-tap: already installed")
             return
         }
         self.handler = handler
@@ -64,7 +64,7 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
                 userInfo: info
             )
         else {
-            Log.line("event-tap: tapCreate failed — Accessibility not granted?")
+            log.line("event-tap: tapCreate failed — Accessibility not granted?")
             throw EventTapError.tapCreateFailed
         }
 
@@ -73,7 +73,7 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
         CGEvent.tapEnable(tap: port, enable: true)
         self.tap = port
         self.runLoopSource = src
-        Log.line("event-tap: installed (mask=0x\(String(mask, radix: 16)))")
+        log.line("event-tap: installed (mask=0x\(String(mask, radix: 16)))")
     }
 
     @MainActor
@@ -87,7 +87,7 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
         tap = nil
         runLoopSource = nil
         handler = nil
-        Log.line("event-tap: stopped")
+        log.line("event-tap: stopped")
     }
 
     private static let tapCallback: CGEventTapCallBack = {
@@ -101,7 +101,7 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let port = me.tap {
                 CGEvent.tapEnable(tap: port, enable: true)
-                Log.line("event-tap: re-enabled after \(type.rawValue)")
+                log.line("event-tap: re-enabled after \(type.rawValue)")
             }
             return Unmanaged.passUnretained(event)
         }

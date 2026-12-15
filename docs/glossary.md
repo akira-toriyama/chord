@@ -850,9 +850,10 @@ with a nearest-match hint; `-h`/`-V` carve-out). chord-side policy:
 
 ### Environment variables
 
-- **`CHORD_DEBUG`** — when set, `Log.debugMode = true`: writes to
-  `/tmp/chord.log` plus a stderr mirror. `run.sh` sets it to `=1`; brew /
-  raw launches leave it unset and quiet.
+- **`CHORD_DEBUG`** — when set (presence is the signal, read once at
+  launch), `log.debug` lines are written too, and every log line is
+  mirrored to stderr as well as `/tmp/chord.log` (sill LogKit). `run.sh`
+  sets it to `=1`; brew / raw launches leave it unset and quiet.
 - **`CHORD_BINDING_NAME`** / **`CHORD_FRONTMOST_BUNDLE_ID`** — set in every
   `action-shell` child's environment: the firing binding's `name` (the
   `[battery]` watch fires as `battery`) and the frontmost app's bundle id

@@ -130,7 +130,7 @@ extension Controller {
         dragScrollLock.lock()
         guard motionAvailable else {
             dragScrollLock.unlock()
-            Log.line(
+            log.line(
                 "drag-scroll: '\(binding.name)' inert — the motion source is "
                     + "not installed; relaying the event instead")
             return false
@@ -153,7 +153,7 @@ extension Controller {
 
         if let previous {
             previous.watchdog?.cancel()
-            Log.line(
+            log.line(
                 "drag-scroll: '\(previous.bindingName)' superseded by "
                     + "'\(binding.name)'")
         }
@@ -193,7 +193,7 @@ extension Controller {
         }
 
         motionSource.setCapturing(true)
-        Log.line(
+        log.line(
             "drag-scroll: start '\(binding.name)' "
                 + "(speed=\(spec.speed) axis=\(spec.axis.rawValue) "
                 + "invert=\(spec.invert) max=\(spec.maxMs)ms)")
@@ -219,7 +219,7 @@ extension Controller {
 
         live.watchdog?.cancel()
         motionSource.setCapturing(false)
-        Log.line("drag-scroll: stop '\(live.bindingName)' (\(reason))")
+        log.line("drag-scroll: stop '\(live.bindingName)' (\(reason))")
     }
 
     /// One pointer delta arrived while the mode is open. Runs on the

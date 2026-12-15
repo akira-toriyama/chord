@@ -156,7 +156,7 @@ public final class VariableStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         timers.removeValue(forKey: name)
         if state.removeValue(forKey: name) != nil {
-            Log.debug("state: clear \(name) (timeout)")
+            log.debug("state: clear \(name) (timeout)")
         }
     }
 
