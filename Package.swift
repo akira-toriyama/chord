@@ -101,7 +101,7 @@ let package = Package(
         // ThemeKit's icons moving into source). Package.resolved locks the
         // exact commit.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.3.0")),
+                 .upToNextMinor(from: "10.4.0")),
     ],
     targets: [
         .target(
