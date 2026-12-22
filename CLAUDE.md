@@ -537,19 +537,10 @@ Settings で許可し直すか、許可が残るように永続の証明書（`s
   残るようにする。[package.sh](package.sh) は `Chord.app` を組み立て、その identity で署名する（`--dev` →
   `Chord-dev.app` / `com.chord.chord.dev` で、TCC の衝突なしに Homebrew の install と共存する）。wand /
   facet と同じ型。
-- **`setup-signing-cert.sh` は、key の partition list を** `apple-tool:,apple:,codesign:` **に広げる**。
-  password は terminal で尋ね、広げるのは key に `apple:` が無いときだけ。`security import -A` は
-  `apple-tool:` のままにするので、`codesign` が締め出される: ssh 越しなら `errSecInternalComponent`、GUI の
-  session なら SecurityAgent の dialog が出て、LaunchAgent の rebuild はそこで止まったままになる。使える key
-  では、何も出さずに exit 0 で終わる動作を保つ。capsule の `verify.sh` が、chord の profile の verify の
-  たびに、無人で、出力を log に入れてこの script を実行し、失敗すると実行が止まるからである。terminal が
-  無いとき、list が要る key は、message を出して exit 1 になる。`-l chord-dev` は重要である: 無いと、
-  keychain の署名用の key すべてに list が付く。password を間違えると exit 1 で何も変わらない。identity が
-  すでにある経路でも確認するのは、このためである。読み返すには、keychain の lock を解いた session で
-  `security dump-keychain -a` を使う（lock されたものは `partition_id` の entry を出さない）。
-  `security create-keychain` で作った keychain も、設定の有無に関わらずそれを出さず、間違った password を
-  exit 0 で受け付けるので、login keychain の代わりにはならない。2026-11-07 に macOS 26 で実測: Tart VM の
-  login keychain と、host の上の、その使い捨ての keychain（canon t-35cd）。
+- **`setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、`akira-toriyama/.github` の
+  `fleet/setup-signing-cert.sh` を変える。key の partition list を広げる理由、password を端末で尋ねる理由、
+  `/usr/bin/openssl` を使う理由は、その script のコメントにある。identity の名前は [app.vars](app.vars) の
+  `SIGNING_CN` に書く。
 - **`LSUIElement = true`** — Dock の icon なし、menubar の item なし。daemon は意図して見えないように
   している。
 
