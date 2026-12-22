@@ -17,7 +17,7 @@ while IFS= read -r found; do
     echo "chord is already installed: $found (nothing linked)"
     exit 0
   fi
-done < <(type -aP chord; if [[ -x "$bin/chord" ]]; then echo "$bin/chord"; fi)
+done < <(type -aP chord || true; if [[ -x "$bin/chord" ]]; then echo "$bin/chord"; fi)
 
 mkdir -p "$bin"
 
