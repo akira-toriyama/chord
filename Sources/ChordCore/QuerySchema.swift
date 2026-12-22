@@ -21,7 +21,7 @@ import Foundation
 ///     carry structured / dynamic state (live vars keyed by name, a
 ///     history ring).
 /// Structured runtime reads genuinely need request/response, which is
-/// what this socket provides. See chord's CLAUDE.md §IPC.
+/// what this socket provides. See chord's CLAUDE.md §CLI の仕様.
 ///
 /// Output is always JSON: the `query` domain exists to export machine
 /// state to external tools (tmux status bars, shell prompts, scripts),

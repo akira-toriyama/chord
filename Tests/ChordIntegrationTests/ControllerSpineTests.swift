@@ -5,7 +5,7 @@ import ChordAdapterTest
 
 /// C3 runtime#2 — drives the **real** `Controller.handle()` consume/pass
 /// spine through a `TestEventSource`, exercising the production code path
-/// that `CLAUDE.md` names "DO NOT regress".
+/// that `CLAUDE.md` names "退行させない" (do not regress).
 ///
 /// `TestEventSourceTests` validates a *parallel reimplementation* (it calls
 /// `matcher.find()` in its own handler); the actual down/up pairing,
