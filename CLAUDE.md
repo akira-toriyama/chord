@@ -561,8 +561,9 @@ Settings で許可し直すか、許可が残るように永続の証明書（`s
   `config --observe`。このうち `config --emit-schema` は、config.toml の INPUT の JSON Schema（Draft-07、
   editor の補完用）を、`ChordConfigSchema` の descriptor から出す。コミットしてある `config.schema.json` は
   `chord config --emit-schema > config.schema.json` で作り直す。**`daemon` domain** は寿命の管理で、
-  daemon が動いていないときの制御の verb は `3` で終わる: `daemon --reload`（`--dry-run`）/ `daemon --quit` / `daemon --pause` / `daemon --resume` /
-  `daemon --toggle` / `daemon --show` / `daemon --watch` / `daemon --resign`。**`query` domain**（下）。
+  daemon が動いていないときの制御の verb は `3` で終わる: `daemon --reload`（`--dry-run`）/
+  `daemon --quit` / `daemon --pause` / `daemon --resume` / `daemon --toggle` / `daemon --show` /
+  `daemon --watch` / `daemon --resign`。**`query` domain**（下）。
   top-level — `chord`（daemon を動かす）/ `[<domain>] --help`（別名 `-h`）/ `--version`（別名 `-V`）。
   詳しい log は環境変数で有効にする（`CHORD_DEBUG=1`、run.sh が設定する）。flag ではないので、brew / 素の
   起動は静かなまま。
