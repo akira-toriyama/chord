@@ -130,4 +130,4 @@ echo "created identity: $CN"
 # uses it by name.
 security find-certificate -c "$CN" -Z "$KEYCHAIN" 2>/dev/null \
   | grep 'SHA-1 hash' || true
-echo "next: ./package.sh && ./scripts/install-launchagent.sh"
+echo "next: ./scripts/install-launchagent.sh"

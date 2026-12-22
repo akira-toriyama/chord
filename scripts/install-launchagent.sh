@@ -55,11 +55,11 @@ EOF
   exit 2
 fi
 
-# 1) Ensure Chord.app exists in the repo. If not, build + package it.
-if [[ ! -d Chord.app ]]; then
-  echo "→ no Chord.app in repo — running ./package.sh"
-  ./package.sh
-fi
+# 1) Build + package Chord.app, even when the repo already has one: a
+#    bundle left from before a `git pull` would install the old version.
+#    This runs before step 2, so a failed build leaves the running
+#    chord alone.
+./package.sh
 
 # 2) Stop the running chord (LaunchAgent or otherwise) before
 #    swapping the bundle. macOS will hand the user permission
