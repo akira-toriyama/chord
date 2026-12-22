@@ -8,6 +8,17 @@ cd "$(dirname "$0")/.."
 
 PREFIX="${PREFIX:-$HOME/.local}"
 bin="$PREFIX/bin"
+
+# Leave any other `chord` in charge: Homebrew's link, a link to an installed Chord.app, or
+# a wrapper that builds from source. A link in $bin would hide it or replace it. Only a
+# link into this checkout is this script's own, to be made again.
+while IFS= read -r found; do
+  if [[ "$(readlink "$found")" != "$(pwd)/"* ]]; then
+    echo "chord is already installed: $found (nothing linked)"
+    exit 0
+  fi
+done < <(type -aP chord; if [[ -x "$bin/chord" ]]; then echo "$bin/chord"; fi)
+
 mkdir -p "$bin"
 
 if [[ ! -x .build/release/chord ]]; then

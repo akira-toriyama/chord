@@ -137,6 +137,8 @@ swift build -c release
 ./scripts/install-cli.sh        # symlink .build/release/chord → ~/.local/bin/chord
 ```
 
+`install-cli.sh` links nothing when another `chord` is already installed.
+
 For a Dock-less always-on daemon, run `./package.sh` to assemble
 `Chord.app` and launch it via `open Chord.app`. The first launch
 will prompt for Accessibility — grant it in **System Settings →
