@@ -32,14 +32,14 @@ vendor HID 経路のための、条件付きの Input Monitoring の許可。v-k
 ## ビルドと実行
 
 ```sh
-swift build                  # compile (CommandLineTools works)
-swift test                   # tests — needs Xcode (Swift Testing); fails on CLT
+swift build                  # compile
+swift test                   # tests
 .build/debug/chord --help    # smoke test
 .build/debug/chord config --validate
 ```
 
-test の toolchain の制約は wand / facet と同じ。CommandLineTools だけでは test を実行できない（XCTest も
-Swift Testing も入っていない）。完全な Xcode か CI が test を受け持つ。手元での合格線は `swift build`。
+commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'Testing'`
+で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
 `@main enum ChordApp` は [Sources/ChordApp/Main.swift](Sources/ChordApp/Main.swift) にある
 （`main.swift` の top-level code ではない）。test target の `@testable import` が動き続けるようにする
