@@ -199,7 +199,7 @@ keys are posted, so the focused app still receives them:
 [[bindings]]
 name = "facet tree, then nav right"
 input = "ctrl - right"
-action-shell = "facet --view=tree --loading=2000"
+action-shell = "facet view --open tree --loading 2000"
 action-keys  = "ctrl - right"
 ```
 
