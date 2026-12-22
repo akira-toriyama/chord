@@ -6,7 +6,7 @@ import Foundation
 /// daemon listens on so external tools can read live runtime state
 /// (`chord query --status` / `--vars` / `--loaded-bindings` /
 /// `--recent-fires`). See [QuerySchema] for the wire contract and
-/// chord's CLAUDE.md §IPC for why this is a *separate* primitive from
+/// chord's CLAUDE.md §CLI の仕様 for why this is a *separate* primitive from
 /// the DNC control channel (write-only) and the status file (one
 /// scalar line).
 ///

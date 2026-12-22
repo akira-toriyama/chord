@@ -298,6 +298,6 @@ for"**. An abstract "would be convenient" does not reopen them.
 ## References
 
 - [skhd survey notes](https://github.com/akira-toriyama/chord/issues) — for
-  the feature comparison, see CLAUDE.md's References section
+  the feature comparison, see the "参考資料" (References) section of CLAUDE.md
 - [Karabiner-Elements complex_modifications](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/)
 - [ZMK behaviors](https://zmk.dev/docs/keymaps/behaviors)

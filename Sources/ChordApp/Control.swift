@@ -3,7 +3,7 @@ import DaemonKit
 import Foundation
 
 // IPC between the chord daemon and its own CLI. Three shapes, split by
-// direction and payload (chord's CLAUDE.md §CLI surface):
+// direction and payload (chord's CLAUDE.md §CLI の仕様):
 //
 //   • CONTROL (`daemon --reload` / `--quit` / `--pause` / `--resume` /
 //     `--toggle`) is write-only, over the link below: a client verb checks

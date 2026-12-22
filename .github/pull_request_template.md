@@ -20,7 +20,7 @@ commit message as the PR title — keep them in sync.
 - [ ] `swift test` green
 - [ ] `chord config --validate` on a config that exercises the change
 - [ ] (if user-facing) updated `README.md`
-- [ ] (if a new constraint) added a "Non-obvious constraints" line in `CLAUDE.md`
+- [ ] (if a new constraint) added a line under "見ただけでは分からない制約" (non-obvious constraints) in `CLAUDE.md`
 
 ## Glossary / non-goals review
 
