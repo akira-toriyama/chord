@@ -91,7 +91,7 @@ fn-auto-arrows = true
 # Run shell AND post keys on the SAME press (Karabiner `to`-array
 # shape): declare both action-shell and action-keys on one binding.
 # The shell fires first, then the keys are posted:
-#   action-shell = "facet --view=tree --loading=2000"
+#   action-shell = "facet view --open tree --loading 2000"
 #   action-keys  = "ctrl - right"
 # (only this pair combines; noop / set-var stay single-action.)
 #
@@ -235,7 +235,7 @@ fn-auto-arrows = true
 # [[bindings]]
 # name = "facet tree, then nav right"
 # input = "ctrl - right"
-# action-shell = "facet --view=tree --loading=2000"
+# action-shell = "facet view --open tree --loading 2000"
 # action-keys  = "ctrl - right"
 
 
