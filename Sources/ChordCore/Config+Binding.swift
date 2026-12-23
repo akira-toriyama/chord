@@ -339,7 +339,10 @@ extension Config {
     /// the hold-var conflict warning to the offending key.
     private static func firstOnUpActionKey(row: [String: Toml.Value]) -> String? {
         // The forms no action has are listed too, so parseAction can refuse them
-        // instead of dropping the field on the floor.
-        return ChordConfigSchema.onUpKeys.first { row[$0] != nil }
+        // instead of dropping the field on the floor. A value alone is no action: sill
+        // reports it, and the binding keeps its press.
+        return ChordConfigSchema.onUpKeys.first {
+            row[$0] != nil && $0 != "action-set-value-on-up"
+        }
     }
 }

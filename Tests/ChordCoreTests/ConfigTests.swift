@@ -320,7 +320,7 @@ import Testing
             "known keys must not be flagged: \(unknown.map { $0.message })")
     }
 
-    /// #52-bounded: the per-app layerable set is DERIVED from perAppShape, so
+    /// #52-bounded: the per-app layerable set is DERIVED from the declaration, so
     /// every action the declaration lists actually layers — closing a stale-
     /// allowlist bug where action-toggle-var / action-hold-var /
     /// action-mission-control / action-screenshot / action-spotlight were
@@ -447,6 +447,59 @@ import Testing
             """)
         #expect(r.warnings.isEmpty)
         #expect(r.config.bindings.map(\.condition) == [.variable(name: "wm", equals: 2)])
+    }
+
+    /// The other way round: each app brings the input, the action and the variable of
+    /// the gate, and the row above holds only what they share.
+    @Test func aRowMayLeaveItsKeysToThePerAppEntries() throws {
+        let r = try Config.parse(
+            """
+            [[bindings]]
+            name = "shared"
+            when-var-value = 2
+
+            [[bindings.per-app]]
+            bundle-id = "a.b"
+            input = "f20"
+            action-noop = true
+            when-var = "wm"
+            """)
+        #expect(r.warnings.isEmpty)
+        #expect(r.config.bindings.map(\.inputRaw) == ["f20"])
+        #expect(r.config.bindings.map(\.condition) == [.variable(name: "wm", equals: 2)])
+    }
+
+    /// A value for a variable nobody names does nothing, on the release as on the
+    /// press. It is reported, and the binding still fires.
+    @Test(arguments: ["action-set-value", "action-set-value-on-up"])
+    func aValueWithoutItsVariableKeepsTheBinding(_ key: String) throws {
+        let r = try Config.parse(
+            """
+            [[bindings]]
+            input = "cmd - a"
+            action-shell = "true"
+            \(key) = 2
+            """)
+        #expect(r.config.bindings.map(\.action) == [.shell("true")])
+        #expect(r.config.bindings.map(\.onUpAction) == [nil])
+        #expect(r.warnings.map(\.kind) == [.actionSetParseError])
+    }
+
+    /// A child of a sequence is gated on the sequence's own variable, so a value of its
+    /// own would keep it from ever firing.
+    @Test func aGateValueInASequenceIsReported() throws {
+        let r = try Config.parse(
+            """
+            [[sequence]]
+            prefix = "cmd - g"
+            timeout-ms = 500
+
+            [[sequence.bindings]]
+            input = "a"
+            action-noop = true
+            when-var-value = 2
+            """)
+        #expect(r.warnings.map(\.kind) == [.conditionParseError])
     }
 
     /// There is nothing to look at in a file that is not there, so the daemon's log

@@ -41,6 +41,20 @@
             "anyOf" : [
               {
                 "required" : [
+                  "input"
+                ]
+              },
+              {
+                "required" : [
+                  "per-app"
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf" : [
+              {
+                "required" : [
                   "action-shell"
                 ]
               },
@@ -168,9 +182,6 @@
           ],
           "action-set-value-on-up" : [
             "action-set-var-on-up"
-          ],
-          "when-var-value" : [
-            "when-var"
           ]
         },
         "description" : "A key/chord → action binding.",
@@ -682,9 +693,6 @@
             "type" : "object"
           }
         },
-        "required" : [
-          "input"
-        ],
         "type" : "object",
         "x-constraints" : [
           "`@name` in action-shell must be defined in [action-aliases]; an undefined reference drops the binding.",

@@ -183,14 +183,16 @@ public enum ChordConfigSchema {
 
     // MARK: - Rows
 
-    /// `[[bindings]]` — no wildcard, `per-app` allowed. A row whose apps each bring
-    /// an action of their own needs none itself.
+    /// `[[bindings]]` — no wildcard, `per-app` allowed. What its apps each bring of
+    /// their own, the row itself may lack: the input, the action, or the variable that
+    /// its `when-var-value` is for. The parsers judge each app's row once it is whole.
     private static var binding: Table {
         Table(
             doc: "A key/chord → action binding.",
             rules: [
-                .anyOfRequired(actionKeys + ["per-app"]), .forbidsTogether(["apps", "per-app"])
-            ] + actionRules + [gateRule],
+                .anyOfRequired(["input", "per-app"]), .anyOfRequired(actionKeys + ["per-app"]),
+                .forbidsTogether(["apps", "per-app"])
+            ] + actionRules,
             initKeys: ["input", "action-keys"], constraints: constraints,
             fields: [
                 name,
@@ -198,7 +200,7 @@ public enum ChordConfigSchema {
                     "input",
                     doc:
                         "Trigger: `[MODIFIERS -] KEY`. Supports $input-aliases, side-aware L/R, scroll.up/down. e.g. `cmd + opt - f13`, `ctrl - scroll.up`, `$ULTRA - c`."
-                ).required()
+                )
             ] + actionFields + scopeFields,
             sections: [whenVars, .rows("per-app", row: perApp)])
     }

@@ -23,8 +23,8 @@ extension Config {
 
         static let none = RowSpans(header: nil, fields: [:])
 
-        /// The field's key position — unknown-key and
-        /// conflicting-field warnings point here.
+        /// The field's key position — conflicting-field warnings
+        /// point here.
         func key(_ field: String) -> Toml.SourceSpan? {
             fields[field]?.key ?? header
         }

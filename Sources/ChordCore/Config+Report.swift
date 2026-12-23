@@ -57,6 +57,7 @@ extension Config {
                 ? .inputAliasShadowsModifier : .other
         case ("v-key-aliases", _) where isInside: return .vkeyAliasInvalid
         case (_, .typeMismatch): return .fieldTypeMismatch
+        case (_, .dependency("when-var-value", _)): return .conditionParseError
         case (_, .rejectedKey(let key)), (_, .dependency(let key, _)):
             return key.hasPrefix("action-drag-scroll")
                 ? .dragScrollParseError : .actionSetParseError
