@@ -482,7 +482,7 @@ ChordAdapterTest    synthetic EventSource for integration tests
 ChordApp            executable — @main, CLI, Controller, IPC
 ```
 
-The CGEventTap callback runs on its own run loop and *must* decide
+The CGEventTap callback runs on its own thread and *must* decide
 consume / pass synchronously, so the consumer of `EventSource` is a
 closure invoked inline from the tap callback — not an AsyncStream.
 See [CLAUDE.md](./CLAUDE.md) for the full layering rules and

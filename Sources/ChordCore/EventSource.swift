@@ -3,7 +3,7 @@ import Foundation
 /// The seam between Core and an event-producing adapter.
 ///
 /// Real chord uses [ChordAdapterMacOS.MacOSEventSource] (CGEventTap)
-/// — its callback fires on the tap's run loop and **must return
+/// — its callback fires on the thread of the taps and **must return
 /// synchronously** with the consume/pass decision. AsyncStream is
 /// the wrong shape for that path, so the protocol takes a closure
 /// invoked inline from the tap callback. Adding a new event source
@@ -13,9 +13,9 @@ public protocol EventSource: AnyObject, Sendable {
     /// Install the tap. `handler` is invoked synchronously per
     /// input event; the return value decides whether the event is
     /// passed through to the OS or swallowed. The handler runs on
-    /// the same run loop as the tap, so it must be quick — long
-    /// work (shell exec etc.) belongs in an async task spawned
-    /// from inside.
+    /// the source's own thread, not on the main thread. It must be
+    /// quick and must not wait for the main thread — long work (shell
+    /// exec etc.) belongs in an async task spawned from inside.
     @MainActor
     func start(handler: @escaping @Sendable (InputEvent) -> EventOutcome) throws
 

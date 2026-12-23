@@ -27,9 +27,9 @@
 ```
 
 The `ChordAdapterMacOS` box lists a representative subset (the
-`(…)` after `Permissions`). The full module is eight files:
-`EventTap`, `FrontmostTracker`, `ActionDispatcher`, `Permissions`,
-`InputSourceTracker`, `SideMaskTable`, `VKeyHIDSource`
+`(…)` after `Permissions`). The full module is nine files:
+`EventTap`, `TapThread`, `FrontmostTracker`, `ActionDispatcher`,
+`Permissions`, `InputSourceTracker`, `SideMaskTable`, `VKeyHIDSource`
 (chord 0.10.0+, the vendor-HID v-key reader), and `MotionTap`
 (chord 3.0.0+, the gated relative-pointer-motion tap behind
 `action-drag-scroll`).
@@ -78,10 +78,10 @@ The whole reason `chord` exists is that it *swallows* a triggering
 event and substitutes an action. The spine that delivers that:
 
 1. `MacOSEventSource.start(handler:)` installs the CGEventTap.
-2. The tap's C callback fires on the tap's run loop. It strips
-   our own synthetic events (tagged with `syntheticUserData`),
-   converts the `CGEvent` to a Core `InputEvent`, and calls the
-   handler **synchronously**.
+2. The tap's C callback fires on the
+   [tap thread](#cross-thread-state). It strips our own synthetic
+   events (tagged with `syntheticUserData`), converts the `CGEvent` to
+   a Core `InputEvent`, and calls the handler **synchronously**.
 3. The handler is `Controller.handle`, which reads the latest
    `Matcher` snapshot from a lock-guarded slot, asks it for a
    match, and either returns `.passthrough` (no match) or
@@ -104,6 +104,22 @@ short-circuits any event carrying that tag.
 
 ## Cross-thread state
 
+No tap callback may wait for the main thread. macOS turns a tap off when
+its callback gives no answer for about a second, and hands the waiting
+event to the app, so the user's shortcut would be typed there. Both event
+taps therefore run on one thread of their own, the tap thread
+(`TapThread`). The same limit gives the keyboard back when a callback
+itself is too slow: the app gets the event, and the callback turns its
+tap on again when it is done.
+
+`inputLock` lets one thread at a time change what decides about input.
+Keys, mouse buttons and the wheel arrive on the tap thread. V-key
+reports, reload, pause and quit arrive on the main thread, and the
+drag-scroll watchdog on the queue of its timer. Without the lock, a pause
+could land while a drag-scroll is being opened, and leave the pointer
+captured with no mode that a release would close. The tap callback waits
+for this lock, so never hold it across work that can block.
+
 `Matcher` snapshots are shared between the main actor (where the
 controller publishes a new one after config reload) and the tap
 thread (where the callback reads one per event). The slot is a
@@ -116,7 +132,8 @@ block.
 main update the slot; the tap thread reads it. App-scoped binding
 matches see the bundle id as it was the last time the user
 activated an app — drift between event and read is bounded by the
-notification latency, which in practice is sub-millisecond.
+notification latency, which in practice is sub-millisecond. While the
+main thread is busy, the slot keeps the app from before.
 
 ## What's NOT in scope
 
