@@ -55,9 +55,10 @@ enum ObserveCommand {
             FileHandle.standardError.write(Data("chord: observe: \(error)\n".utf8))
             return 1
         }
-        // Spin the run loop the tap was installed on. Ctrl-C (SIGINT)
-        // tears the process down; CFRunLoopRun never returns here, so the
-        // trailing `return` is only for totality.
+        // Park the main thread; the tap has a thread of its own. Ctrl-C
+        // (SIGINT) tears the process down; the main run loop is never empty,
+        // so CFRunLoopRun does not return here and the trailing `return` is
+        // only for totality.
         CFRunLoopRun()
         return 0
     }

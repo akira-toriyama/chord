@@ -97,6 +97,21 @@ private final class TickSink: @unchecked Sendable {
 /// output, so they never post a real CGEvent.
 private let inertSpeed = 0.001
 
+/// Takes its time to set the watchdog, which is halfway through opening a
+/// mode, and says when it has got there.
+private struct SlowScheduler: StateScheduler {
+    struct Token: StateSchedulerToken { func cancel() {} }
+    let reached: DispatchSemaphore
+
+    func schedule(
+        afterMs: Int, _ fire: @escaping @Sendable () -> Void
+    ) -> StateSchedulerToken {
+        reached.signal()
+        Thread.sleep(forTimeInterval: 0.2)
+        return Token()
+    }
+}
+
 @Suite(.serialized) @MainActor
 final class DragScrollSpineTests {
 
@@ -378,6 +393,29 @@ final class DragScrollSpineTests {
         #expect(motion.isCapturing)
 
         ctrl.setPausedForTesting(true)
+        #expect(!motion.isCapturing, "pausing closes the mode")
+        #expect(ctrl.dragScrollStatus() == nil)
+        ctrl.setPausedForTesting(false)
+    }
+
+    /// The key-down comes on the tap thread and the pause on the main thread.
+    /// A pause that got in halfway would find a mode to close, and the opening
+    /// would then arm the capture with no mode behind it.
+    @Test func pauseClosesAModeThatAnotherThreadIsStillOpening() throws {
+        let (ctrl, src, motion) = try wired([dragBinding()])
+        let halfway = DispatchSemaphore(value: 0)
+        let answered = DispatchSemaphore(value: 0)
+        dragScrollScheduler = SlowScheduler(reached: halfway)
+
+        let event = down(.key(0x00))
+        DispatchQueue.global().async {
+            src.feed(event)
+            answered.signal()
+        }
+        halfway.wait()
+        ctrl.setPausedForTesting(true)
+        answered.wait()
+
         #expect(!motion.isCapturing, "pausing closes the mode")
         #expect(ctrl.dragScrollStatus() == nil)
         ctrl.setPausedForTesting(false)

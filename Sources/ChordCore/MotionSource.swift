@@ -19,17 +19,18 @@ import Foundation
 /// only pays while the trigger is actually held.
 public protocol MotionSource: AnyObject, Sendable {
     /// Install the capture, disarmed. `handler` is invoked synchronously
-    /// per motion event while armed, on the same run loop as the event
-    /// tap, so it must return quickly.
+    /// per motion event while armed, on the same thread as the event
+    /// tap's, so it must return quickly.
     @MainActor
     func start(handler: @escaping @Sendable (MotionDelta) -> Void) throws
 
     /// Arm (`true`) / disarm (`false`) delivery. Arming latches the
     /// cursor anchor the adapter pins to; disarming releases it.
     ///
-    /// Idempotent, and callable from the tap callback (the drag-scroll
-    /// mode starts and stops from inside a consume decision) as well as
-    /// from the watchdog timer's queue.
+    /// Idempotent, and done when it returns, on any thread: the drag-scroll
+    /// mode starts and stops from inside a consume decision (the tap
+    /// callback, or a v-key report on the main thread), and the watchdog
+    /// stops it from its timer's queue.
     nonisolated
         func setCapturing(_ on: Bool)
 

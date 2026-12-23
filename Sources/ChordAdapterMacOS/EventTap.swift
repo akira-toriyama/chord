@@ -6,10 +6,10 @@ import Foundation
 /// CGEventTap-backed event source. Sole place in the codebase that
 /// touches `CGEventTap*` / `CGEvent` / `CFMachPort` APIs.
 ///
-/// Critical contract: the tap callback runs on the tap's own run
-/// loop and *must* return synchronously with consume / pass. The
-/// `EventSource.start(handler:)` closure is called inline from that
-/// callback.
+/// Critical contract: the tap callback runs on the [TapThread], never
+/// on the main thread, and *must* return synchronously with consume /
+/// pass. The `EventSource.start(handler:)` closure is called inline from
+/// that callback, so it must not wait for the main thread.
 ///
 /// Re-entrancy: `ActionDispatcher.postKeys` posts synthetic events
 /// via `.cghidEventTap`, which means our own tap sees them. To
@@ -22,24 +22,27 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
     /// way back into the tap.
     public static let syntheticUserData: Int64 = 0x43_48_4F_52_44_00  // 'CHORD\0'
 
+    /// Guards the two fields below: `start` / `stop` write them on the main
+    /// thread, the callback reads them on the [TapThread].
+    private let lock = NSLock()
     private var tap: CFMachPort?
-    private var runLoopSource: CFRunLoopSource?
-
-    /// Strongly-held handler reference shared with the C callback
-    /// via Unmanaged.
     private var handler: (@Sendable (InputEvent) -> EventOutcome)?
 
-    public init() {}
+    private let createTap: TapThread.CreateTap
+
+    public convenience init() { self.init(createTap: TapThread.createSessionTap) }
+
+    init(createTap: @escaping TapThread.CreateTap) { self.createTap = createTap }
 
     @MainActor
     public func start(
         handler: @escaping @Sendable (InputEvent) -> EventOutcome
     ) throws {
-        if tap != nil {
+        if lock.withLock({ tap != nil }) {
             log.line("event-tap: already installed")
             return
         }
-        self.handler = handler
+        lock.withLock { self.handler = handler }
 
         // Built piecewise — a single 10-OR expression hits the Swift
         // type-checker's complexity budget on this stdlib.
@@ -53,40 +56,30 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
         var mask: CGEventMask = 0
         for t in types { mask |= CGEventMask(1) << CGEventMask(t.rawValue) }
 
-        let info = Unmanaged.passUnretained(self).toOpaque()
         guard
-            let port = CGEvent.tapCreate(
-                tap: .cgSessionEventTap,
-                place: .headInsertEventTap,
-                options: .defaultTap,
-                eventsOfInterest: mask,
-                callback: MacOSEventSource.tapCallback,
-                userInfo: info
-            )
+            let port = TapThread.add(
+                mask, owner: self, callback: MacOSEventSource.tapCallback, create: createTap)
         else {
             log.line("event-tap: tapCreate failed — Accessibility not granted?")
             throw EventTapError.tapCreateFailed
         }
-
-        let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
-        self.tap = port
-        self.runLoopSource = src
+        lock.withLock { tap = port }
         log.line("event-tap: installed (mask=0x\(String(mask, radix: 16)))")
     }
 
+    /// An event that is in the callback right now still gets its answer;
+    /// every later one passes.
     @MainActor
     public func stop() {
-        if let src = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes)
+        let port = lock.withLock {
+            defer {
+                tap = nil
+                handler = nil
+            }
+            return tap
         }
-        if let t = tap {
-            CGEvent.tapEnable(tap: t, enable: false)
-        }
-        tap = nil
-        runLoopSource = nil
-        handler = nil
+        if let port { TapThread.remove(port, owner: self) }
         log.line("event-tap: stopped")
     }
 
@@ -99,7 +92,7 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
         // Re-enable our tap if the system disabled it (most often
         // because the callback overran the watchdog deadline).
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let port = me.tap {
+            if let port = me.lock.withLock({ me.tap }) {
                 CGEvent.tapEnable(tap: port, enable: true)
                 log.line("event-tap: re-enabled after \(type.rawValue)")
             }
@@ -113,7 +106,7 @@ public final class MacOSEventSource: EventSource, @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
 
-        guard let handler = me.handler,
+        guard let handler = me.lock.withLock({ me.handler }),
             let input = me.makeInputEvent(from: event, type: type)
         else {
             return Unmanaged.passUnretained(event)
