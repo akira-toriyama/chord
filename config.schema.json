@@ -1,6 +1,6 @@
 {
   "$comment" : "chord config.toml INPUT schema (editor completion). Regenerate: `chord config --emit-schema > config.schema.json`. NOT chord.bindings.v4.json (the parse-OUTPUT wire format).",
-  "$schema" : "http:\/\/json-schema.org\/draft-07\/schema#",
+  "$schema" : "http://json-schema.org/draft-07/schema#",
   "additionalProperties" : false,
   "properties" : {
     "action-aliases" : {
@@ -13,10 +13,10 @@
     },
     "battery" : {
       "additionalProperties" : false,
-      "description" : "Split-keyboard battery watch (chord 3.1.0+): threshold + action-shell.",
+      "description" : "Split-keyboard battery watch over the Imprint dongle's vendor-HID battery report. Needs the Input Monitoring grant like v-keys. A level of 0 is a disconnected half, never a reading.",
       "properties" : {
         "action-shell" : {
-          "description" : "Shell command (\/bin\/zsh -l -c) run with CHORD_BATTERY_SOURCE (the dongle's peripheral slot index) and CHORD_BATTERY_PERCENT in its environment. @name references an [action-aliases] entry.",
+          "description" : "Shell command (/bin/zsh -l -c) run with CHORD_BATTERY_SOURCE (the dongle's peripheral slot index) and CHORD_BATTERY_PERCENT in its environment. @name references an [action-aliases] entry.",
           "type" : "string"
         },
         "threshold" : {
@@ -93,8 +93,21 @@
                 "required" : [
                   "action-drag-scroll"
                 ]
+              },
+              {
+                "required" : [
+                  "per-app"
+                ]
               }
             ]
+          },
+          {
+            "not" : {
+              "required" : [
+                "apps",
+                "per-app"
+              ]
+            }
           },
           {
             "not" : {
@@ -109,14 +122,6 @@
               "required" : [
                 "when-var",
                 "when-vars"
-              ]
-            }
-          },
-          {
-            "not" : {
-              "required" : [
-                "apps",
-                "per-app"
               ]
             }
           },
@@ -168,7 +173,7 @@
             "when-var"
           ]
         },
-        "description" : "A key\/chord → action binding.",
+        "description" : "A key/chord → action binding.",
         "properties" : {
           "action-drag-scroll" : {
             "const" : true,
@@ -296,7 +301,7 @@
             "type" : "string"
           },
           "action-shell" : {
-            "description" : "Shell command (run via \/bin\/sh -c). Supports @alias \/ @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
+            "description" : "Shell command (run via /bin/zsh -l -c). Supports @alias / @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
             "type" : "string"
           },
           "action-shell-on-up" : {
@@ -328,7 +333,7 @@
             "type" : "integer"
           },
           "input" : {
-            "description" : "Trigger: `[MODIFIERS -] KEY`. Supports $input-aliases, side-aware L\/R, scroll.up\/down. e.g. `cmd + opt - f13`, `ctrl - scroll.up`, `$ULTRA - c`.",
+            "description" : "Trigger: `[MODIFIERS -] KEY`. Supports $input-aliases, side-aware L/R, scroll.up/down. e.g. `cmd + opt - f13`, `ctrl - scroll.up`, `$ULTRA - c`.",
             "type" : "string"
           },
           "input-source" : {
@@ -417,9 +422,6 @@
                 ],
                 "action-set-value-on-up" : [
                   "action-set-var-on-up"
-                ],
-                "when-var-value" : [
-                  "when-var"
                 ]
               },
               "description" : "Per-app override layered onto the parent binding.",
@@ -550,7 +552,7 @@
                   "type" : "string"
                 },
                 "action-shell" : {
-                  "description" : "Shell command (run via \/bin\/sh -c). Supports @alias \/ @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
+                  "description" : "Shell command (run via /bin/zsh -l -c). Supports @alias / @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
                   "type" : "string"
                 },
                 "action-shell-on-up" : {
@@ -684,14 +686,14 @@
           "input"
         ],
         "type" : "object",
-        "x-chord-constraints" : [
+        "x-constraints" : [
           "`@name` in action-shell must be defined in [action-aliases]; an undefined reference drops the binding.",
           "`$name` in input must be defined in [input-aliases]; an undefined reference drops the binding.",
           "A bare v-key input must be defined in [v-key-aliases] (id 1–255) and must not shadow a built-in key or modifier.",
-          "[input-aliases] names must not shadow built-in modifier tokens (cmd \/ ctrl \/ shift \/ opt \/ fn and L\/R variants).",
+          "[input-aliases] names must not shadow built-in modifier tokens (cmd / ctrl / shift / opt / fn and L/R variants).",
           "Each user-set `name` must be unique across [[bindings]] (auto `binding-N` names are exempt).",
           "`action-set-var` must not use a reserved `_seq_*` name (those are reserved for [[sequence]] state).",
-          "`action-drag-scroll` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
+          "`action-drag-scroll` owns the whole down/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
           "A [[bindings]] trigger must not collide with a [[sequence]] prefix; a sequence `name` must not be `_seq_*`."
         ],
         "x-taplo" : {
@@ -794,14 +796,6 @@
               "required" : [
                 "when-var",
                 "when-vars"
-              ]
-            }
-          },
-          {
-            "not" : {
-              "required" : [
-                "apps",
-                "per-app"
               ]
             }
           },
@@ -981,7 +975,7 @@
             "type" : "string"
           },
           "action-shell" : {
-            "description" : "Shell command (run via \/bin\/sh -c). Supports @alias \/ @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
+            "description" : "Shell command (run via /bin/zsh -l -c). Supports @alias / @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
             "type" : "string"
           },
           "action-shell-on-up" : {
@@ -1083,14 +1077,14 @@
           }
         },
         "type" : "object",
-        "x-chord-constraints" : [
+        "x-constraints" : [
           "`@name` in action-shell must be defined in [action-aliases]; an undefined reference drops the binding.",
           "`$name` in input must be defined in [input-aliases]; an undefined reference drops the binding.",
           "A bare v-key input must be defined in [v-key-aliases] (id 1–255) and must not shadow a built-in key or modifier.",
-          "[input-aliases] names must not shadow built-in modifier tokens (cmd \/ ctrl \/ shift \/ opt \/ fn and L\/R variants).",
+          "[input-aliases] names must not shadow built-in modifier tokens (cmd / ctrl / shift / opt / fn and L/R variants).",
           "Each user-set `name` must be unique across [[bindings]] (auto `binding-N` names are exempt).",
           "`action-set-var` must not use a reserved `_seq_*` name (those are reserved for [[sequence]] state).",
-          "`action-drag-scroll` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
+          "`action-drag-scroll` owns the whole down/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
           "A [[bindings]] trigger must not collide with a [[sequence]] prefix; a sequence `name` must not be `_seq_*`."
         ]
       },
@@ -1106,9 +1100,12 @@
     },
     "options" : {
       "additionalProperties" : false,
-      "description" : "Global options.",
+      "description" : "Global options. All keys optional.",
       "properties" : {
         "exclude-apps" : {
+          "default" : [
+
+          ],
           "description" : "Bundle-id globs where chord stays fully passive.",
           "items" : {
             "type" : "string"
@@ -1146,6 +1143,7 @@
               "type" : "string"
             },
             "description" : "source-key → action-keys string. Non-empty. e.g. `{ h = \"left\", l = \"right\" }`.",
+            "minProperties" : 1,
             "type" : "object"
           },
           "modifiers" : {
@@ -1247,14 +1245,6 @@
                     "required" : [
                       "when-var",
                       "when-vars"
-                    ]
-                  }
-                },
-                {
-                  "not" : {
-                    "required" : [
-                      "apps",
-                      "per-app"
                     ]
                   }
                 },
@@ -1434,7 +1424,7 @@
                   "type" : "string"
                 },
                 "action-shell" : {
-                  "description" : "Shell command (run via \/bin\/sh -c). Supports @alias \/ @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
+                  "description" : "Shell command (run via /bin/zsh -l -c). Supports @alias / @alias(a,b) refs from [action-aliases]. e.g. `open -a Safari`, `@focus_next`.",
                   "type" : "string"
                 },
                 "action-shell-on-up" : {
@@ -1532,14 +1522,14 @@
                 "input"
               ],
               "type" : "object",
-              "x-chord-constraints" : [
+              "x-constraints" : [
                 "`@name` in action-shell must be defined in [action-aliases]; an undefined reference drops the binding.",
                 "`$name` in input must be defined in [input-aliases]; an undefined reference drops the binding.",
                 "A bare v-key input must be defined in [v-key-aliases] (id 1–255) and must not shadow a built-in key or modifier.",
-                "[input-aliases] names must not shadow built-in modifier tokens (cmd \/ ctrl \/ shift \/ opt \/ fn and L\/R variants).",
+                "[input-aliases] names must not shadow built-in modifier tokens (cmd / ctrl / shift / opt / fn and L/R variants).",
                 "Each user-set `name` must be unique across [[bindings]] (auto `binding-N` names are exempt).",
                 "`action-set-var` must not use a reserved `_seq_*` name (those are reserved for [[sequence]] state).",
-                "`action-drag-scroll` owns the whole down\/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
+                "`action-drag-scroll` owns the whole down/up span: it must be the row's only action-*, must not be combined with passthrough, and needs a trigger that HAS a paired release (not scroll.*, not a bare modifier chord).",
                 "A [[bindings]] trigger must not collide with a [[sequence]] prefix; a sequence `name` must not be `_seq_*`."
               ]
             },
@@ -1582,7 +1572,7 @@
         "minimum" : 1,
         "type" : "integer"
       },
-      "description" : "name → vendor-HID v-key id. Reference via a bare `input = \"<name>\"` (no $ sigil — a complete trigger like `f13`). Names must not shadow built-in keys \/ modifiers.",
+      "description" : "name → vendor-HID v-key id. Reference via a bare `input = \"<name>\"` (no $ sigil — a complete trigger like `f13`). Names must not shadow built-in keys / modifiers.",
       "type" : "object"
     }
   },

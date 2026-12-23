@@ -1,4 +1,5 @@
 import Foundation
+import Toml
 
 /// Row expansion sugar — per-app + fallback inputs[].
 ///
@@ -14,10 +15,10 @@ extension Config {
     enum RowExpansion {
         /// Use the row as-is (no sugar field present), with its
         /// resolved per-field spans.
-        case single([String: TOML.Value], spans: RowSpans)
+        case single([String: Toml.Value], spans: RowSpans)
         /// Expand into N rows, each paired with its resolved spans.
         /// Caller threads each through makeBinding as `(fields, spans)`.
-        case many([(row: [String: TOML.Value], spans: RowSpans)])
+        case many([(row: [String: Toml.Value], spans: RowSpans)])
         /// Validation failed (mutually exclusive fields, empty list,
         /// non-string member, etc.). Warning already appended; caller
         /// counts the drop.
@@ -52,13 +53,13 @@ extension Config {
     ///   * `bundle-id` is required on each per-app entry
     ///   * empty `per-app` array drops the whole binding
     static func expandBindingPerApp(
-        _ row: TOML.Row,
-        at prefix: [TOML.PathSegment],
-        in spanned: TOML.SpannedTree,
+        _ row: Toml.Row,
+        at prefix: [Toml.PathSegment],
+        in spanned: Toml.SpannedTree,
         warnings: inout [ConfigWarning]
     ) -> RowExpansion {
         let baseSpans = rowSpans(row, at: prefix, in: spanned)
-        guard let perApp = row["per-app"]?.asArrayOfTables else {
+        guard let perApp = row["per-app"]?.rows else {
             return .single(row.fields, spans: baseSpans)
         }
         let baseName = row["name"]?.asString
@@ -88,19 +89,6 @@ extension Config {
             return .invalid
         }
 
-        // Field names whose per-app override layers onto the base.
-        // Everything binding-shape (input / when-var / hold-while /
-        // action-* / on-up variants) is layerable; metadata (`name`)
-        // and the per-app identity key (`bundle-id`, which becomes
-        // `apps`) are not. #52-bounded: this set is DERIVED from the
-        // descriptor's perAppShape (the same single source that drives
-        // the unknown-key check + the schema), so a key added to the
-        // shape lands here too — it can't go stale. `rejected` fields
-        // (the invalid `*-on-up` forms) are excluded.
-        let layerableKeys = Set(
-            ChordConfigSchema.perAppShape().fields
-                .filter { !$0.rejected && $0.key != "bundle-id" }
-                .map(\.key))
         // An entry that declares an action REPLACES the base's rather than
         // merging with it — which is the semantic the template already
         // promises ("a per-app entry WITHOUT an action-* field inherits the
@@ -111,10 +99,11 @@ extension Config {
         // The down and on-up halves are independent — overriding the press
         // action does not discard an inherited `-on-up`, and vice versa.
         let primaryActionKeys = Set(
-            ChordConfigSchema.actionUnionFields().map(\.key) + dragScrollTuningKeys)
-        let onUpActionKeys = Set(ChordConfigSchema.onUpFields().map(\.key))
+            ChordConfigSchema.actionKeys + ChordConfigSchema.dragScrollTuningKeys)
+        let onUpActionKeys = Set(ChordConfigSchema.onUpKeys)
+        let overrides = ChordConfigSchema.perAppOverrides
 
-        var out: [(row: [String: TOML.Value], spans: RowSpans)] = []
+        var out: [(row: [String: Toml.Value], spans: RowSpans)] = []
         for (ei, entry) in perApp.enumerated() {
             // Attribute each expansion to the per-app entry when present
             // (so warnings point at the override row), otherwise inherit
@@ -151,7 +140,7 @@ extension Config {
                     synthFields[key] = nil
                 }
             }
-            for key in layerableKeys {
+            for key in overrides {
                 if let v = entry[key] {
                     synth[key] = v
                     synthFields[key] = entrySpans.fields[key]
@@ -184,9 +173,9 @@ extension Config {
     /// `[[fallbacks]]` row's spans (the synthesized `input` points at
     /// the `inputs` array it came from).
     static func expandFallbackRow(
-        _ row: TOML.Row,
-        at prefix: [TOML.PathSegment],
-        in spanned: TOML.SpannedTree,
+        _ row: Toml.Row,
+        at prefix: [Toml.PathSegment],
+        in spanned: Toml.SpannedTree,
         warnings: inout [ConfigWarning]
     ) -> FallbackExpansion {
         let baseSpans = rowSpans(row, at: prefix, in: spanned)
@@ -249,7 +238,7 @@ extension Config {
         synthSpanFields["inputs"] = nil
         let synthSpans = RowSpans(header: baseSpans.header, fields: synthSpanFields)
 
-        var out: [(row: [String: TOML.Value], spans: RowSpans)] = []
+        var out: [(row: [String: Toml.Value], spans: RowSpans)] = []
         for inputStr in inputStrings {
             var synth = row.fields
             synth["input"] = .string(inputStr)

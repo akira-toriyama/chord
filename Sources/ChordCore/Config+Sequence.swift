@@ -1,4 +1,5 @@
 import Foundation
+import Toml
 
 /// `[[sequence]]` sugar extraction (chord 0.7.0+).
 ///
@@ -44,7 +45,7 @@ extension Config {
     ///     prefix's modset
     ///   * nested `[[sequence.sequence]]` is rejected (out of scope)
     static func parseSequences(
-        spanned: TOML.SpannedTree,
+        spanned: Toml.SpannedTree,
         actionAliases: [String: String],
         inputAliases: [String: Modifiers],
         vkeyAliases: [String: UInt8] = [:],
@@ -55,14 +56,14 @@ extension Config {
         var dropped = 0
         var seenNames: Set<String> = []
 
-        let rows = spanned.tree["sequence"]?.asArrayOfTables ?? []
+        let rows = spanned.tree["sequence"]?.rows ?? []
         for (i, row) in rows.enumerated() {
-            let rowPrefix: [TOML.PathSegment] = [.key("sequence"), .index(i)]
+            let rowPrefix: [Toml.PathSegment] = [.key("sequence"), .index(i)]
             let spans = rowSpans(row, at: rowPrefix, in: spanned)
             let rawName = row["name"]?.asString
             let seqName = rawName ?? "sequence-\(i + 1)"
 
-            func failSeq(_ msg: String, at span: TOML.SourceSpan?) {
+            func failSeq(_ msg: String, at span: Toml.SourceSpan?) {
                 warnings.append(
                     ConfigWarning(
                         kind: .sequenceParseError,
@@ -150,7 +151,7 @@ extension Config {
             let modsetStr = String(trimmedPrefix[..<dashIdx])
                 .trimmingCharacters(in: .whitespaces)
 
-            let childRows = row["bindings"]?.asArrayOfTables ?? []
+            let childRows = row["bindings"]?.rows ?? []
             guard !childRows.isEmpty else {
                 failSeq("no [[sequence.bindings]] children declared", at: spans.header)
                 continue
@@ -165,13 +166,13 @@ extension Config {
             // fields map back to the [[sequence]] fields they came from
             // (input ← prefix, hold-while-timeout ← timeout-ms) so a
             // makeBinding complaint points at the user's actual TOML.
-            let prefixRow: [String: TOML.Value] = [
+            let prefixRow: [String: Toml.Value] = [
                 "name": .string("\(seqName) [enter]"),
                 "input": .string(prefixRaw),
                 "action-set-var": .string(varName),
                 "hold-while-timeout": .int(Int64(timeoutMs))
             ]
-            var prefixSpanFields: [String: TOML.EntrySpans] = [:]
+            var prefixSpanFields: [String: Toml.EntrySpans] = [:]
             prefixSpanFields["name"] = spans.fields["name"]
             prefixSpanFields["input"] = spans.fields["prefix"]
             prefixSpanFields["hold-while-timeout"] = spans.fields["timeout-ms"]

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import ChordCore
 
@@ -202,47 +203,31 @@ import Testing
             """
         let r = try Config.parse(source)
         let unknown = r.warnings.filter { $0.kind == .unknownKey }
-        #expect(unknown.count == 4)
         #expect(
-            unknown.contains {
-                $0.message.contains("[[bindings.per-app]]") && $0.message.contains("'appz'")
-            })
-        #expect(
-            unknown.contains {
-                $0.message.contains("[[fallbacks]]") && $0.message.contains("'nope'")
-            })
-        #expect(
-            unknown.contains {
-                $0.message.contains("[[sequence.bindings]]") && $0.message.contains("'wat'")
-            })
-        #expect(
-            unknown.contains { $0.message.contains("[[remap]]") && $0.message.contains("'huh'") })
+            unknown.map { $0.message.prefix { $0 != " " } } == [
+                "bindings[0].per-app[0].appz", "fallbacks[0].nope",
+                "sequence[0].bindings[0].wat", "remap[0].huh"
+            ])
     }
 
-    /// A typo'd top-level SECTION header (`[[bindigs]]`, `[optoins]`) used
-    /// to parse as a brand-new section that nothing reads — the rows it
-    /// "contained" silently vanished and `--validate --strict` passed, even
-    /// though the editor JSON schema flags the same typo. Warn (.unknownKey)
-    /// so the CLI is at least as strict as the schema.
-    @Test func unknownTopLevelSectionWarns() throws {
-        let source = """
+    /// Nothing reads a table whose header is misspelled, so its rows are gone. The
+    /// report is the only trace, and an empty table gets one too.
+    @Test func unknownTopLevelTableWarns() throws {
+        let r = try Config.parse(
+            """
             [[bindigs]]
-            name = "oops"
             input = "cmd - a"
             action-noop = true
 
-            [optoins]
-            passthrough-unmatched = false
-            """
-        let r = try Config.parse(source)
-        // The mistyped binding section did NOT load any binding.
-        #expect(r.config.bindings.count == 0)
-        let sectionWarnings = r.warnings.filter {
-            $0.kind == .unknownKey && $0.message.contains("top-level section")
-        }
-        #expect(sectionWarnings.count == 2)
-        #expect(sectionWarnings.contains { $0.message.contains("[bindigs]") })
-        #expect(sectionWarnings.contains { $0.message.contains("[optoins]") })
+            [optionss]
+            """)
+        #expect(r.config.bindings.isEmpty)
+        #expect(r.warnings.map(\.kind) == [.unknownKey, .unknownKey])
+        #expect(
+            r.warnings.map(\.message) == [
+                "bindigs (config.toml:1:1): unknown table 'bindigs'",
+                "optionss (config.toml:5:1): unknown table 'optionss'"
+            ])
     }
 
     /// Negative: a correctly-spelled config (every valid section present)
@@ -283,7 +268,7 @@ import Testing
 
     /// `action-toggle-var-on-up` / `action-hold-var-on-up` are recognised-
     /// to-reject (rejected fields): the parser emits its SPECIFIC rejection,
-    /// NOT a misleading "unknown key" — the descriptor's keySet includes them
+    /// NOT a misleading "unknown key" — the declaration knows them
     /// so the #52 check stays quiet.
     @Test func rejectedOnUpKeysNotReportedAsUnknown() throws {
         let source = """
@@ -302,8 +287,8 @@ import Testing
     }
 
     /// The false-positive guard: a binding exercising a broad spread of known
-    /// keys (the descriptor's keySet) must produce ZERO .unknownKey warnings.
-    /// Catches a descriptor that drops a key the parser actually consumes.
+    /// keys (what the declaration knows) must produce ZERO .unknownKey warnings.
+    /// Catches a declaration that drops a key the parser actually consumes.
     @Test func knownBindingKeysProduceNoUnknownWarning() throws {
         let source = """
             [[bindings]]
@@ -336,12 +321,12 @@ import Testing
     }
 
     /// #52-bounded: the per-app layerable set is DERIVED from perAppShape, so
-    /// every action the descriptor lists actually layers — closing a stale-
+    /// every action the declaration lists actually layers — closing a stale-
     /// allowlist bug where action-toggle-var / action-hold-var /
     /// action-mission-control / action-screenshot / action-spotlight were
     /// silently dropped from a per-app override (dropping the whole binding
     /// when the base had no action of its own).
-    @Test func perAppLayersDescriptorActions() throws {
+    @Test func perAppLayersDeclaredActions() throws {
         let source = """
             [[bindings]]
             name = "base"
@@ -406,5 +391,80 @@ import Testing
         let r = try Config.parse(source)
         #expect(r.config.bindings.count == 3)
         #expect(!r.warnings.contains { $0.kind == .duplicateBindingName })
+    }
+
+    /// sill and the row parsers both see a delay of 0. The parser's report is kept: it
+    /// names the binding. The misspelled key is another mistake, and has its own.
+    @Test func oneReportForEachMistake() throws {
+        let r = try Config.parse(
+            """
+            [[bindings]]
+            name = "slow"
+            input = "cmd - a"
+            action-keys = ["a", "b"]
+            action-keys-delay-ms = 0
+            passthrouh = true
+
+            [[bindings]]
+            name = "other row"
+            input = "cmd - b"
+            action-noop = true
+            when-var = 3
+            """)
+        #expect(
+            r.warnings.map(\.kind) == [
+                .actionKeysDelayParseError, .unknownKey, .fieldTypeMismatch
+            ])
+        #expect(r.warnings.map(\.bindingName) == ["slow", "slow", "other row"])
+    }
+
+    /// The declaration takes rows written inline, so the parsers read them.
+    @Test func inlineRowsAreRead() throws {
+        let r = try Config.parse(
+            """
+            bindings = [
+              { input = "cmd - a", per-app = [{ bundle-id = "a.b", action-keys = "x" }] },
+              { input = "cmd - nokey", action-noop = true },
+            ]
+            """)
+        #expect(r.config.bindings.map(\.apps) == [["a.b"]])
+        #expect(r.warnings.map(\.kind) == [.unknownInputToken])
+        #expect(r.warnings[0].sourceLine == 1)
+    }
+
+    /// The gate of the row above, with a value of its own for one app.
+    @Test func aPerAppEntryMayHoldOnlyTheValueOfTheGate() throws {
+        let r = try Config.parse(
+            """
+            [[bindings]]
+            input = "f20"
+            action-noop = true
+            when-var = "wm"
+
+            [[bindings.per-app]]
+            bundle-id = "a.b"
+            when-var-value = 2
+            """)
+        #expect(r.warnings.isEmpty)
+        #expect(r.config.bindings.map(\.condition) == [.variable(name: "wm", equals: 2)])
+    }
+
+    /// There is nothing to look at in a file that is not there, so the daemon's log
+    /// does not send the user to `config --validate`.
+    @Test func aMissingFileHasNoDetails() throws {
+        let path = FileManager.default.temporaryDirectory
+            .appendingPathComponent("chord-\(UUID().uuidString)/config.toml").path
+        let missing = try Config.load(path: path)
+        #expect(missing.warnings.map(\.kind) == [.configNotFound])
+        #expect(missing.config.bindings.isEmpty)
+        #expect(!missing.hasDetails)
+        #expect(try Config.parse("[optionss]").hasDetails)
+    }
+
+    @Test func aFileThatIsNotTOMLIsRefusedWithItsLine() throws {
+        let error = #expect(throws: Config.LoadError.self) {
+            try Config.parse("[options]\nfn-auto-arrows = \n")
+        }
+        #expect(error?.description.contains("(config.toml:2)") == true)
     }
 }

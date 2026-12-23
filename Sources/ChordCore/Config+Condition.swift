@@ -5,6 +5,7 @@
 // `enum Config`; `internal` where `makeBinding` calls across files.
 
 import Foundation
+import Toml
 
 extension Config {
     /// Parse the optional `when-var` / `when-var-value` pair (single-
@@ -22,7 +23,7 @@ extension Config {
     /// condition (matching the v2 shape) so the matcher / schema can
     /// stay on one path for the common case.
     static func parseCondition(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> OptionalParse<Condition>? {
@@ -87,7 +88,7 @@ extension Config {
     }
 
     private static func parseWhenVarsTable(
-        _ raw: TOML.Value,
+        _ raw: Toml.Value,
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> OptionalParse<Condition>? {
@@ -144,7 +145,7 @@ extension Config {
     /// drops the binding (the field has no zero meaning — explicit
     /// clear uses `action-set-value = 0`).
     static func parseHoldWhileTimeout(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> OptionalParse<Int>? {
@@ -184,7 +185,7 @@ extension Config {
     /// convention as `parseHoldWhileTimeout`: outer `nil` = drop,
     /// `OptionalParse(value: nil)` = field absent.
     static func parseActionKeysDelay(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> OptionalParse<Int>? {
@@ -219,7 +220,7 @@ extension Config {
     /// Parse the optional `hold-while = "cmd + opt"` field into a
     /// [Modifiers] mask. Same return convention as `parseCondition`.
     static func parseHoldWhile(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> OptionalParse<Modifiers>? {

@@ -1,22 +1,31 @@
-dropped: 12
-4:25 field-type-mismatch [options] 'passthrough-unmatched' (config.toml:4:25): expected boolean, got string — ignored (value has no effect)
-5:16 field-type-mismatch [options] 'exclude-apps' (config.toml:5:16): expected an array of strings, got non-string element(s) [integer, boolean] — dropped (no effect)
-6:18 field-type-mismatch [options] 'fn-auto-arrows' (config.toml:6:18): expected boolean, got integer — ignored (value has no effect)
-9:10 action-alias-non-string <number> [action-aliases] 'number' (config.toml:9:10): value must be a string — ignored
-13:10 input-alias-non-string <number> [input-aliases] 'number' (config.toml:13:10): value must be a string — ignored
-16:8 v-key-alias-invalid <text> [v-key-aliases] 'text' (config.toml:16:8): value must be an integer 1–255 (the id `&vkey <id>` sends) — ignored
-19:13 field-type-mismatch [battery] 'threshold' (config.toml:19:13): expected integer, got string — battery watch disabled
-20:16 field-type-mismatch [battery] 'action-shell' (config.toml:20:16): expected string, got integer — battery watch disabled
-27:16 field-type-mismatch <scope> [[bindings]] 'scope': input-source (config.toml:27:16): expected array or string, got integer — ignored (value has no effect)
-29:15 field-type-mismatch <scope> [[bindings]] 'scope': passthrough (config.toml:29:15): expected boolean, got string — ignored (value has no effect)
-36:16 field-type-mismatch <elements> [[bindings]] 'elements': input-source (config.toml:36:16): expected an array of strings, got non-string element(s) [boolean] — dropped (no effect)
+dropped: 13
+4:25 field-type-mismatch options.passthrough-unmatched (config.toml:4:25): expected boolean
+5:16 field-type-mismatch options.exclude-apps[1] (config.toml:5:16): expected string
+5:16 field-type-mismatch options.exclude-apps[2] (config.toml:5:16): expected string
+6:18 field-type-mismatch options.fn-auto-arrows (config.toml:6:18): expected boolean
+9:10 action-alias-non-string <number> action-aliases.number (config.toml:9:10): expected string
+13:10 input-alias-non-string <number> input-aliases.number (config.toml:13:10): expected string
+16:8 v-key-alias-invalid <text> v-key-aliases.text (config.toml:16:8): expected integer
+19:13 field-type-mismatch battery.threshold (config.toml:19:13): expected integer
+20:16 field-type-mismatch battery.action-shell (config.toml:20:16): expected string
+26:8 field-type-mismatch <scope> bindings[0].apps (config.toml:26:8): expected array of strings
+27:16 field-type-mismatch <scope> bindings[0].input-source (config.toml:27:16): expected string or array of strings
+28:10 field-type-mismatch <scope> bindings[0].repeat (config.toml:28:10): expected string
+29:15 field-type-mismatch <scope> bindings[0].passthrough (config.toml:29:15): expected boolean
+35:8 field-type-mismatch <elements> bindings[1].apps[1] (config.toml:35:8): expected string
+36:16 field-type-mismatch <elements> bindings[1].input-source[1] (config.toml:36:16): expected string
+42:12 field-type-mismatch <gate> bindings[2].when-var (config.toml:42:12): expected string
 49:18 condition-parse-error <gate value> [[bindings]] 'gate value' (config.toml:49:18): when-var-value must be an integer
 55:13 condition-parse-error <gate table> [[bindings]] 'gate table' (config.toml:55:13): when-vars must be an inline table { var = value, … }
 61:13 condition-parse-error <gate table value> [[bindings]] 'gate table value' (config.toml:61:13): when-vars['wm'] value must be an integer
+67:14 field-type-mismatch <hold> bindings[6].hold-while (config.toml:67:14): expected string
 69:1 missing-input <input> [[bindings]] 'input' (config.toml:69:1): missing 'input'
 74:1 missing-action <action> [[bindings]] 'action' (config.toml:74:1): no action-* key provided
+83:22 field-type-mismatch <on up> bindings[9].action-shell-on-up (config.toml:83:22): expected string
 89:20 action-set-parse-error <set value> [[bindings]] 'set value' (config.toml:89:20): action-set-value must be an integer
 94:15 action-keys-parse-error <keys> [[bindings]] 'keys' (config.toml:94:15): action-keys: unknown token 'action-keys must be a string or array of strings' in "action-keys"
+97:8 field-type-mismatch bindings[12].name (config.toml:97:8): expected string
+105:11 field-type-mismatch <per-app> bindings[13].per-app (config.toml:105:11): expected array of tables
 109:10 missing-input <inputs> [[fallbacks]] 'inputs' (config.toml:109:10): inputs must be an array of strings
 115:14 sequence-parse-error <sequence> [[sequence]] 'sequence' (config.toml:115:14): missing or non-integer 'timeout-ms'
 124:7 remap-parse-error <map> [[remap]] 'map' (config.toml:124:7): 'map' must be an inline table (`{ b = "left", … }`)
@@ -28,34 +37,7 @@ dropped: 12
     ▿ excludeApps: 1 element
       - "com.apple.Safari"
     - fnAutoArrows: true
-  ▿ bindings: 7 elements
-    ▿ ChordCore.Binding
-      - name: "scope"
-      ▿ trigger: ChordCore.Trigger.key
-        - key: 0
-      ▿ modifiers: ChordCore.Modifiers
-        - rawValue: 1
-      - apps: nil
-      - inputSource: nil
-      ▿ action: ChordCore.Action.shell
-        - shell: "true"
-      - extraDownActions: 0 elements
-      - condition: nil
-      - onUpAction: nil
-      - holdWhile: nil
-      - holdWhileTimeoutMs: nil
-      - passthrough: false
-      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
-      - actionKeysDelayMs: nil
-      - inputRaw: "cmd - a"
-      ▿ actionRaw: Optional("true")
-        - some: "true"
-      - aliasName: nil
-      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 22, column: Optional(1)))
-        ▿ some: Toml.Toml.SourceSpan
-          - line: 22
-          ▿ column: Optional(1)
-            - some: 1
+  ▿ bindings: 6 elements
     ▿ ChordCore.Binding
       - name: "elements"
       ▿ trigger: ChordCore.Trigger.key
@@ -144,7 +126,7 @@ dropped: 12
           ▿ column: Optional(1)
             - some: 1
     ▿ ChordCore.Binding
-      - name: "binding-5"
+      - name: "binding-4"
       ▿ trigger: ChordCore.Trigger.key
         - key: 37
       ▿ modifiers: ChordCore.Modifiers

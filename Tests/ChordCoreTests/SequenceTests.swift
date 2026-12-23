@@ -1,4 +1,5 @@
 import Testing
+import Toml
 @testable import ChordCore
 
 /// `[[sequence]]` is **syntactic sugar over v2 state-var**.
@@ -9,10 +10,10 @@ import Testing
 @Suite struct SequenceTests {
 
     @Test func nestedArrayOfTablesPreservesParentRows() throws {
-        // Bug regression: the previous TOML.swift assumed `[[a.b]]`
+        // Bug regression: an earlier TOML parser assumed `[[a.b]]`
         // navigated through a `.table` parent and lost data when the
         // parent was already an `.arrayOfTables` (`[[a]]`).
-        let v = try TOML.parse(
+        let v = try Toml.parse(
             """
             [[sequence]]
             name = "outer"
@@ -33,7 +34,7 @@ import Testing
     }
 
     @Test func multipleSequencesEachKeepTheirChildren() throws {
-        let v = try TOML.parse(
+        let v = try Toml.parse(
             """
             [[sequence]]
             name = "first"

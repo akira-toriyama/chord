@@ -1,15 +1,17 @@
 dropped: 16
-3:1 unknown-key 'stray' (config.toml:3:1): unknown top-level key — ignored (known: action-aliases, battery, bindings, fallbacks, input-aliases, options, remap, sequence, v-key-aliases)
-5:1 unknown-key [optionss] (config.toml:5:1): unknown top-level section — ignored (known: action-aliases, battery, bindings, fallbacks, input-aliases, options, remap, sequence, v-key-aliases)
-11:1 unknown-option-key [options] 'passthroughUnmatched' (config.toml:11:1): unknown option key — ignored (known: exclude-apps, fn-auto-arrows, passthrough-unmatched)
-13:1 battery-invalid [battery] (config.toml:13:1): 'threshold' (integer 1–100) is required — battery watch disabled
-14:1 unknown-key [battery] 'threshhold' (config.toml:14:1): unknown key — ignored (known: action-shell, threshold)
-17:1 unknown-key [[bindigs]] (config.toml:17:1): unknown top-level section — ignored (known: action-aliases, battery, bindings, fallbacks, input-aliases, options, remap, sequence, v-key-aliases)
-25:1 unknown-key <typo> [[bindings]] 'typo' (config.toml:25:1): unknown key 'passthrouh' — ignored
+3:1 unknown-key stray (config.toml:3:1): unknown key 'stray'
+5:1 unknown-key optionss (config.toml:5:1): unknown table 'optionss'
+8:1 unknown-key empty-table (config.toml:8:1): unknown table 'empty-table'
+11:1 unknown-option-key options.passthroughUnmatched (config.toml:11:1): unknown key 'passthroughUnmatched'
+13:1 battery-invalid battery (config.toml:13:1): required key 'threshold' is missing
+14:1 unknown-key battery.threshhold (config.toml:14:1): unknown key 'threshhold'
+17:1 unknown-key bindigs (config.toml:17:1): unknown table 'bindigs'
+25:1 unknown-key <typo> bindings[0].passthrouh (config.toml:25:1): unknown key 'passthrouh'
 27:1 missing-input <no input> [[bindings]] 'no input' (config.toml:27:1): missing 'input'
 31:1 missing-action <no action> [[bindings]] 'no action' (config.toml:31:1): no action-* key provided
 35:1 missing-action <typo and no action> [[bindings]] 'typo and no action' (config.toml:35:1): no action-* key provided
-38:1 unknown-key <typo and no action> [[bindings]] 'typo and no action' (config.toml:38:1): unknown key 'actoin-shell' — ignored
+38:1 unknown-key <typo and no action> bindings[3].actoin-shell (config.toml:38:1): unknown key 'actoin-shell'
+40:1 action-set-parse-error <orphan value> bindings[4] (config.toml:40:1): 'action-set-value' requires 'action-set-var'
 50:1 condition-parse-error <orphan gate value> [[bindings]] 'orphan gate value' (config.toml:50:1): when-var-value present without when-var
 57:1 condition-parse-error <two gates> [[bindings]] 'two gates' (config.toml:57:1): when-var / when-var-value and when-vars are mutually exclusive — pick one
 64:1 hold-while-parse-error <two lifetimes> [[bindings]] 'two lifetimes' (config.toml:64:1): hold-while and hold-while-timeout are mutually exclusive — pick one
@@ -18,15 +20,14 @@ dropped: 16
 82:1 drag-scroll-parse-error <orphan speed> [[bindings]] 'orphan speed' (config.toml:82:1): action-drag-scroll-speed present without action-drag-scroll
 88:1 per-app-parse-error <apps twice> [[bindings]] 'apps twice' (config.toml:88:1): 'apps' and 'per-app' are mutually exclusive — per-app entries provide their own bundle id
 98:1 per-app-parse-error <no bundle id> [[bindings.per-app]] for 'no bundle id' (config.toml:98:1): missing or empty 'bundle-id'
-100:1 unknown-key [[bindings.per-app]] (config.toml:100:1): unknown key 'appz' — ignored
+100:1 unknown-key <no bundle id> bindings[12].per-app[0].appz (config.toml:100:1): unknown key 'appz'
 104:1 missing-input <both> [[fallbacks]] 'both' (config.toml:104:1): 'input' and 'inputs' are mutually exclusive — pick one
 108:1 missing-input <neither> [[fallbacks]] 'neither' (config.toml:108:1): missing 'input'
 112:1 sequence-parse-error <childless> [[sequence]] 'childless' (config.toml:112:1): no [[sequence.bindings]] children declared
 117:1 sequence-parse-error <nested> [[sequence]] 'nested' (config.toml:117:1): nested [[sequence.sequence]] is not supported
-117:1 unknown-key <nested> [[sequence]] 'nested' (config.toml:117:1): unknown key 'sequence' — ignored
-137:1 unknown-key [[sequence.bindings]] (config.toml:137:1): unknown key 'wat' — ignored
+137:1 unknown-key <child typo> sequence[2].bindings[0].wat (config.toml:137:1): unknown key 'wat'
 139:1 remap-parse-error <no map> [[remap]] 'no map' (config.toml:139:1): missing 'map' (inline table of key → action-keys)
-142:1 unknown-key <no map> [[remap]] 'no map' (config.toml:142:1): unknown key 'huh' — ignored
+142:1 unknown-key <no map> remap[0].huh (config.toml:142:1): unknown key 'huh'
 ▿ ChordCore.ChordConfig
   ▿ options: ChordCore.ChordConfig.Options
     - passthroughUnmatched: true

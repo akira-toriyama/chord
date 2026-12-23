@@ -1,13 +1,13 @@
 dropped: 18
-7:1 input-alias-shadows-modifier <cmd> [input-aliases] 'cmd' (config.toml:7:1): name shadows built-in modifier token — ignored
-8:9 input-alias-invalid-body <empty> [input-aliases] 'empty' (config.toml:8:9): must contain at least one modifier — ignored
-9:10 input-alias-invalid-body <nested> [input-aliases] 'nested' (config.toml:9:10): undefined input-alias '$ultra' in "cmd + $ULTRA" — declare it in [input-aliases] or fix the typo — ignored
-13:8 v-key-alias-invalid <zero> [v-key-aliases] 'zero' (config.toml:13:8): id 0 out of range 1–255 — ignored
-14:7 v-key-alias-invalid <big> [v-key-aliases] 'big' (config.toml:14:7): id 256 out of range 1–255 — ignored
-15:1 v-key-alias-invalid <a> [v-key-aliases] 'a' (config.toml:15:1): name shadows a built-in key / modifier / the v-key wildcard — ignored (rename so `input = "a"` stays unambiguous)
-19:13 battery-invalid [battery] 'threshold' (config.toml:19:13): 101 is outside 1–100 (percent) — battery watch disabled
+7:7 input-alias-shadows-modifier <cmd> input-aliases.cmd (config.toml:7:7): the name is a built-in modifier, so the alias is not used
+8:9 input-alias-invalid-body <empty> input-aliases.empty (config.toml:8:9): '' is not accepted: it needs at least one modifier
+9:10 input-alias-invalid-body <nested> input-aliases.nested (config.toml:9:10): 'cmd + $ULTRA' is not accepted: undefined input-alias '$ultra' in "cmd + $ULTRA" — declare it in [input-aliases] or fix the typo
+13:8 v-key-alias-invalid <zero> v-key-aliases.zero (config.toml:13:8): must be ≥ 1 (got 0)
+14:7 v-key-alias-invalid <big> v-key-aliases.big (config.toml:14:7): must be ≤ 255 (got 256)
+15:5 v-key-alias-invalid <a> v-key-aliases.a (config.toml:15:5): the name is a built-in key, a modifier or the v-key wildcard, so the alias is not used
+19:13 battery-invalid battery.threshold (config.toml:19:13): must be ≤ 100 (got 101)
 24:9 unknown-input-token <input> [[bindings]] 'input' (config.toml:24:9): unknown token 'nokey' in "cmd - nokey"
-31:10 other <repeat> [[bindings]] 'repeat' (config.toml:31:10): repeat: unknown value 'yolo' — expected fire-each / ignore / passthrough
+31:10 other <repeat> bindings[1].repeat (config.toml:31:10): 'yolo' not in [fire-each, ignore, passthrough]
 37:24 action-keys-delay-parse-error <delay> [[bindings]] 'delay' (config.toml:37:24): action-keys-delay-ms must be > 0 (got 0)
 43:22 hold-while-parse-error <timeout> [[bindings]] 'timeout' (config.toml:43:22): hold-while-timeout must be > 0 (got -1)
 49:14 hold-while-parse-error <hold> [[bindings]] 'hold' (config.toml:49:14): hold-while must contain at least one modifier
@@ -19,6 +19,8 @@ dropped: 18
 82:16 undefined-action-alias <alias> binding 'alias' (config.toml:82:16) references undefined alias '@missing'; binding dropped
 87:16 action-alias-call-error <alias call> binding 'alias call' (config.toml:87:16) @one call error: alias 'one' uses {{1}}..{{1}} placeholders — call it as @one(arg, …) with arguments; binding dropped
 92:18 action-set-parse-error <reserved> [[bindings]] 'reserved' (config.toml:92:18): action-set-var name '_seq_*' is reserved for [[sequence]] expansion
+98:15 other <false noop> bindings[13].action-noop (config.toml:98:15): only `true` is meaningful
+104:21 other <false noop on up> bindings[14].action-noop-on-up (config.toml:104:21): only `true` is meaningful
 108:10 missing-input <none> [[fallbacks]] 'none' (config.toml:108:10): inputs[] must contain at least one entry
 114:14 sequence-parse-error <never> [[sequence]] 'never' (config.toml:114:14): timeout-ms must be > 0 (got 0)
 122:13 remap-parse-error <bare> [[remap]] 'bare' (config.toml:122:13): missing 'modifiers' (bare-key remap is not allowed)

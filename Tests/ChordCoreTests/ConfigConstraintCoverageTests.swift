@@ -1,7 +1,7 @@
 import Testing
 @testable import ChordCore
 
-/// #138-B: `x-chord-constraints` surfaces the runtime-only rules (the ones
+/// #138-B: `x-constraints` surfaces the runtime-only rules (the ones
 /// Draft-07 cannot express) in editor hover. This guards COMPLETENESS, not text
 /// identity with the interpolated `ConfigWarning` messages: every
 /// `ConfigWarning.Kind` must be CLASSIFIED — either surfaced via the

@@ -143,7 +143,9 @@ private func chordDaemonMayRun() -> Bool {
     @Test func bareModifierFlagRejected() {
         #expect(run(["--strict"])?.exitCode == 2)
         #expect(run(["--json"])?.exitCode == 2)
-        #expect(run(["--bogus-flag"])?.exitCode == 2)
+        let unknown = run(["--bogus-flag"])
+        #expect(unknown?.exitCode == 2)
+        #expect(unknown?.stderr.contains("unknown flag '--bogus-flag'") == true)
     }
 
     @Test func unknownDomainRejectedWithHint() {
@@ -306,5 +308,18 @@ private func chordDaemonMayRun() -> Bool {
         for argv in argvs {
             #expect(run(argv) == refused, "\(argv)")
         }
+    }
+
+    /// A table nobody declares is a mistake even when it is empty: the user wrote
+    /// `[options]` with a typo, and nothing they put under it will work.
+    @Test(arguments: ["[optionss]\nfn-auto-arrows = false\n", "[optionss]\n"])
+    func validateFailsOnAMisspelledTable(_ text: String) throws {
+        let path = FileManager.default.temporaryDirectory
+            .appendingPathComponent("chord-\(UUID().uuidString).toml").path
+        try text.write(toFile: path, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        #expect(ChordApp.runValidate(strict: true, json: false, path: path) == 1)
+        #expect(ChordApp.runValidate(strict: true, json: true, path: path) == 1)
+        #expect(ChordApp.runValidate(strict: false, json: false, path: path) == 0)
     }
 }

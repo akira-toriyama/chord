@@ -46,75 +46,32 @@ let package = Package(
         .library(name: "ChordCore", targets: ["ChordCore"]),
     ],
     dependencies: [
-        // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
-        // chord's 434-line hand-rolled parser was the SUPERSET reference the
-        // shared parser was modelled on; in atelier Phase 1.6 it folded into
-        // sill's `Toml`, and from sill 0.11.0 that module moved out into its
-        // own repo (swift-toml-edit). ChordCore takes ONLY `Toml` (zero
-        // AppKit, zero theming) via its NESTED, strict skin — since 2.3.1
-        // through `parseWithSpans` (the DOM-derived tiler, t-0030/chord#159),
-        // whose per-entry line+column spans feed `(config.toml:N:C)`
-        // warnings. The module name is unchanged, so chord's `import Toml`
-        // survives.
-        //
-        // Floor 3.0.0, COUPLED to the sill floor below: sill >= 8.1.0 itself
-        // requires toml-edit 3.x, so bumping either alone fails to resolve
-        // ("root depends on 'swift-toml-edit' 2.0.0..<3.0.0") — move the two
-        // together. Dependabot ignores akira-toriyama/*, so nothing else
-        // warns about the pairing.
-        //
-        // v3.0.0 retired the line-based strict scanner: `Toml.parse` now
-        // delegates to `parseWithSpans`, so it throws on spellings the old
-        // scanner tolerated (triple-quoted values, a control char in a
-        // comment, a `[]` header, an invalid bare key, a raw CRLF inside a
-        // single-line string) and parses CRLF documents correctly. chord
-        // was already on `parseWithSpans` in Sources/, so this is a no-op
-        // for the daemon; the committed config.toml parses under v3.
+        // swift-toml-edit — the family's one TOML implementation. sill's ConfigSchema
+        // parses config.toml with it; ChordCore reads the rows out of the tree it
+        // returns. sill requires it too, so its major moves together with sill's.
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
-                 .upToNextMajor(from: "3.0.0")),
-        // sill — the shared swift-app-family library (atelier). chord is NOT
-        // a theme consumer (no Palette / Effects / PaletteKit); it takes five
-        // pure atoms, all Foundation-only:
-        //   CLIKit        the family's command-line grammar: `ChordApp.grammar`
-        //                 is one table from which CLIKit derives resolve,
-        //                 dispatch, help, the usage errors and the exit
-        //                 (v10, sill#246; docs/clikit.md in sill).
-        //   ConfigSchema  descriptor types + Draft-07 lowering behind
-        //                 `config --emit-schema`.
+                 .upToNextMajor(from: "3.0.2")),
+        // sill — the shared swift-app-family library (atelier). chord draws nothing, so
+        // it takes only the parts without a theme:
+        //   CLIKit        the command-line grammar behind `ChordApp.grammar`
+        //                 (docs/clikit.md in sill).
+        //   ConfigSchema  one declaration of config.toml that decodes it, checks it and
+        //                 emits its JSON Schema (docs/config-schema.md).
+        //   Glob          the `*` / `?` match on bundle ids and input sources.
         //   LogKit        the process logger (`/tmp/chord.log`, CHORD_DEBUG).
         //   FileWatch     the config auto-reload watcher.
-        //   DaemonKit     the daemon's link to its CLI (`ChordApp.link`):
-        //                 liveness by a locked /tmp/chord.lock, the DNC
-        //                 control post, the status file (sill#249;
-        //                 docs/daemon-link.md in sill).
-        //
-        // Floor 10.3.0 — the first tag with DaemonKit. 10.0.0 was the CLIKit
-        // major (sill#246: the Grammar table, Outcome, DoctorReport; the v9
-        // tokenizer API is gone). COUPLED to the toml-edit floor above
-        // (sill >= 8.1.0 requires toml-edit 3.x — the two only resolve
-        // together).
-        //
-        // Nothing theme-shaped is linked, which is why crossing sill 2
-        // through 9 cost nothing here: those majors landed in the theming
-        // surface (macOS floor, ThemeKitUI reshape, typed theme catalog,
-        // ambient SwiftUI widgets, SwiftUI-native Themed*Views, widget look,
-        // ThemeKit's icons moving into source). Package.resolved locks the
-        // exact commit.
+        //   DaemonKit     the daemon's link to its CLI (`ChordApp.link`): the lock, the
+        //                 control post, the status file (docs/daemon-link.md).
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.4.0")),
+                 .upToNextMinor(from: "13.0.0")),
     ],
     targets: [
         .target(
             name: "ChordCore",
             dependencies: [
                 .product(name: "Toml", package: "swift-toml-edit"),
-                // ConfigSchema: the family's shared decode-free schema
-                // descriptor + Draft-07 emitter (atelier #138 S1, sill 1.25.0).
-                // ChordConfigSchema is the chord-LOCAL descriptor DATA; the
-                // type vocabulary (SchemaField / ObjectShape / SchemaSection /
-                // …) and the JSON-Schema lowering live here so facet / wand /
-                // perch share one emitter. chord drives it as the pilot.
                 .product(name: "ConfigSchema", package: "sill"),
+                .product(name: "Glob", package: "sill"),
                 // LogKit: the family's two-level logger. ChordCore owns the
                 // process-wide `log` (Logging.swift) so every layer — the
                 // tap thread included — logs through one handle.
@@ -142,7 +99,12 @@ let package = Package(
                 // commands, a client verb checks the lock before it posts.
                 .product(name: "DaemonKit", package: "sill"),
             ]),
-        .testTarget(name: "ChordCoreTests", dependencies: ["ChordCore"]),
+        .testTarget(
+            name: "ChordCoreTests",
+            dependencies: [
+                "ChordCore",
+                .product(name: "Toml", package: "swift-toml-edit"),
+            ]),
         .testTarget(
             name: "ChordIntegrationTests",
             // ChordApp is included so CLIDispatchTests can

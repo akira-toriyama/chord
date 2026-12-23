@@ -64,13 +64,18 @@ enum ChordApp {
                 verbs: [
                     CLIKit.Verb(
                         "--reload", "tell the running daemon to reload config",
-                        modifiers: ["--dry-run"], run: reload),
-                    CLIKit.Verb("--show", "print the last status line", run: showStatus),
-                    CLIKit.Verb("--quit", "tell the running daemon to exit", run: quit),
-                    CLIKit.Verb("--pause", "suspend all bindings (passthrough mode)", run: pause),
-                    CLIKit.Verb("--resume", "re-enable bindings", run: resume),
+                        modifiers: ["--dry-run"], needsDaemon: true, run: reload),
                     CLIKit.Verb(
-                        "--toggle", "flip paused ↔ resumed (handy as a hotkey)", run: toggle),
+                        "--show", "print the last status line", needsDaemon: true, run: showStatus),
+                    CLIKit.Verb(
+                        "--quit", "tell the running daemon to exit", needsDaemon: true, run: quit),
+                    CLIKit.Verb(
+                        "--pause", "suspend all bindings (passthrough mode)", needsDaemon: true,
+                        run: pause),
+                    CLIKit.Verb("--resume", "re-enable bindings", needsDaemon: true, run: resume),
+                    CLIKit.Verb(
+                        "--toggle", "flip paused ↔ resumed (handy as a hotkey)", needsDaemon: true,
+                        run: toggle),
                     CLIKit.Verb(
                         "--watch",
                         "live per-event trace (subscribes via\n/tmp/chord-watch.log; Ctrl-C to exit)",
@@ -89,13 +94,16 @@ enum ChordApp {
                 "query", "read live daemon state as JSON (no daemon running exits 3)",
                 verbs: [
                     CLIKit.Verb(
-                        "--status", "paused / ax-granted / uptime / config-loaded-at", run: query),
-                    CLIKit.Verb("--vars", "current state-variable values", run: query),
+                        "--status", "paused / ax-granted / uptime / config-loaded-at",
+                        needsDaemon: true, run: query),
                     CLIKit.Verb(
-                        "--loaded-bindings", "bindings / fallbacks / alias counts", run: query),
+                        "--vars", "current state-variable values", needsDaemon: true, run: query),
+                    CLIKit.Verb(
+                        "--loaded-bindings", "bindings / fallbacks / alias counts",
+                        needsDaemon: true, run: query),
                     CLIKit.Verb(
                         "--recent-fires", "recently fired bindings (newest first)",
-                        modifiers: ["--limit"], run: query)
+                        modifiers: ["--limit"], needsDaemon: true, run: query)
                 ],
                 modifiers: [
                     CLIKit.Modifier("--limit", .takes("N"), "cap to the N most recent")
@@ -136,12 +144,10 @@ enum ChordApp {
 
     /// `chord config --emit-schema` — print the config.toml INPUT JSON Schema
     /// (Draft-07) for taplo editor completion. Generated from
-    /// `ChordConfigSchema` (the chord-local descriptor). Stateless: no daemon
+    /// `ChordConfigSchema`, the declaration that also reads the file. No daemon
     /// contact, no config read. DISTINCT from `config --show --json`, which
     /// emits the chord.bindings.v4 parse-OUTPUT wire format.
     /// Regenerate the committed copy: `chord config --emit-schema > config.schema.json`.
-    /// No trailing newline, so `… > config.schema.json` writes the schema
-    /// byte-exact, matching the drift guard + siblings.
     @MainActor
     private static func emitSchema(_: CLIKit.Invocation) -> CLIKit.Outcome {
         CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: ChordConfigSchema.jsonSchema)
@@ -275,10 +281,12 @@ enum ChordApp {
             exit(1)
         }
 
-        // Best-effort: refresh the config.schema.json sidecar next to the user
-        // config so `#:schema ./config.schema.json` resolves for taplo.
-        // Idempotent + non-fatal (see ChordConfigSchema.installSchema).
-        ChordConfigSchema.installSchema()
+        // Only completion in the editor depends on it.
+        do {
+            if try ChordConfigSchema.install() { log.line("config-schema: written") }
+        } catch {
+            log.line("config-schema: not written: \(error.localizedDescription)")
+        }
 
         if !Permissions.isAccessibilityTrusted() {
             log.line("startup: accessibility not granted — prompting")
@@ -316,9 +324,11 @@ enum ChordApp {
     /// Without `--strict` chord stays "lenient by default" (drops a
     /// bad binding, keeps the rest) — same posture as wand / facet.
     /// Add `--strict` in CI to make a typo fail the pipeline.
-    private static func runValidate(strict: Bool, json: Bool) -> Int32 {
+    static func runValidate(
+        strict: Bool, json: Bool, path: String = ChordConfig.path
+    ) -> Int32 {
         do {
-            let res = try Config.load()
+            let res = try Config.load(path: path)
             if json {
                 // JSON mode: emit document with `validation` block
                 // on stdout, no stderr noise (the JSON has all the

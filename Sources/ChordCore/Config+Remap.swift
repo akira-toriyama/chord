@@ -1,4 +1,5 @@
 import Foundation
+import Toml
 
 /// `[[remap]]` table sugar extraction (chord 0.8.0+).
 ///
@@ -22,7 +23,7 @@ extension Config {
     ///   * `action-shell` is intentionally not supported — the issue
     ///     spec restricts remap to action-keys only.
     static func parseRemaps(
-        spanned: TOML.SpannedTree,
+        spanned: Toml.SpannedTree,
         actionAliases: [String: String],
         inputAliases: [String: Modifiers],
         vkeyAliases: [String: UInt8] = [:],
@@ -30,12 +31,12 @@ extension Config {
     ) -> (expanded: [Binding], dropped: Int) {
         var expanded: [Binding] = []
         var dropped = 0
-        let rows = spanned.tree["remap"]?.asArrayOfTables ?? []
+        let rows = spanned.tree["remap"]?.rows ?? []
         for (ri, row) in rows.enumerated() {
             let spans = rowSpans(row, at: [.key("remap"), .index(ri)], in: spanned)
             let baseName = row["name"]?.asString ?? "remap-\(ri + 1)"
 
-            func failRemap(_ msg: String, at span: TOML.SourceSpan?) {
+            func failRemap(_ msg: String, at span: Toml.SourceSpan?) {
                 warnings.append(
                     ConfigWarning(
                         kind: .remapParseError,
@@ -95,7 +96,7 @@ extension Config {
             // Synthesized fields map back to the [[remap]] fields they
             // came from (input ← modifiers, action-keys ← map) so a
             // makeBinding complaint points at the user's actual TOML.
-            var synthSpanFields: [String: TOML.EntrySpans] = [:]
+            var synthSpanFields: [String: Toml.EntrySpans] = [:]
             synthSpanFields["name"] = spans.fields["name"]
             synthSpanFields["input"] = spans.fields["modifiers"]
             synthSpanFields["action-keys"] = spans.fields["map"]
@@ -136,7 +137,7 @@ extension Config {
                     continue
                 }
                 let composedInput = "\(modsRaw) - \(key)"
-                var synth: [String: TOML.Value] = [
+                var synth: [String: Toml.Value] = [
                     "name": .string(entryName),
                     "input": .string(composedInput),
                     "action-keys": .string(valueStr)
