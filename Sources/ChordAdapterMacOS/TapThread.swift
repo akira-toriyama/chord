@@ -4,14 +4,14 @@ import Foundation
 /// The thread whose run loop calls chord's event taps.
 ///
 /// macOS turns a tap off when its callback gives no answer for about a
-/// second, and hands the waiting event to the app. With the source on the
-/// main run loop, a main thread that was busy (a config load, an AppKit
-/// call) typed the user's shortcuts into the app. Nothing but the tap
-/// callbacks belongs on this thread, for the same reason.
+/// second, and hands the waiting event to the app. On the main run loop, a
+/// main thread that is busy would type the user's shortcuts into the app.
+/// Nothing but the tap callbacks belongs on this thread, for the same
+/// reason.
 ///
-/// A callback that is itself too slow still runs into that limit, which is
-/// what keeps chord from holding the keyboard for good: the app gets the
-/// key, and the callback turns the tap on again when it is back.
+/// A callback that is itself too slow still runs into that limit, which
+/// gives the keyboard back: the app gets the key, and the callback turns the
+/// tap on again when it is done.
 enum TapThread {
     /// `CGEvent.tapCreate` for a head-inserted session tap, or a stand-in
     /// in a test.
