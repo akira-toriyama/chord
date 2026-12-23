@@ -1,0 +1,11 @@
+dropped: 0
+▿ ChordCore.ChordConfig
+  ▿ options: ChordCore.ChordConfig.Options
+    - passthroughUnmatched: true
+    - excludeApps: 0 elements
+    - fnAutoArrows: true
+  - bindings: 0 elements
+  - fallbacks: 0 elements
+  - actionAliases: 0 key/value pairs
+  - inputAliases: 0 key/value pairs
+  - battery: nil

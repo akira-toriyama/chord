@@ -1,0 +1,229 @@
+dropped: 12
+4:25 field-type-mismatch [options] 'passthrough-unmatched' (config.toml:4:25): expected boolean, got string — ignored (value has no effect)
+5:16 field-type-mismatch [options] 'exclude-apps' (config.toml:5:16): expected an array of strings, got non-string element(s) [integer, boolean] — dropped (no effect)
+6:18 field-type-mismatch [options] 'fn-auto-arrows' (config.toml:6:18): expected boolean, got integer — ignored (value has no effect)
+9:10 action-alias-non-string <number> [action-aliases] 'number' (config.toml:9:10): value must be a string — ignored
+13:10 input-alias-non-string <number> [input-aliases] 'number' (config.toml:13:10): value must be a string — ignored
+16:8 v-key-alias-invalid <text> [v-key-aliases] 'text' (config.toml:16:8): value must be an integer 1–255 (the id `&vkey <id>` sends) — ignored
+19:13 field-type-mismatch [battery] 'threshold' (config.toml:19:13): expected integer, got string — battery watch disabled
+20:16 field-type-mismatch [battery] 'action-shell' (config.toml:20:16): expected string, got integer — battery watch disabled
+27:16 field-type-mismatch <scope> [[bindings]] 'scope': input-source (config.toml:27:16): expected array or string, got integer — ignored (value has no effect)
+29:15 field-type-mismatch <scope> [[bindings]] 'scope': passthrough (config.toml:29:15): expected boolean, got string — ignored (value has no effect)
+36:16 field-type-mismatch <elements> [[bindings]] 'elements': input-source (config.toml:36:16): expected an array of strings, got non-string element(s) [boolean] — dropped (no effect)
+49:18 condition-parse-error <gate value> [[bindings]] 'gate value' (config.toml:49:18): when-var-value must be an integer
+55:13 condition-parse-error <gate table> [[bindings]] 'gate table' (config.toml:55:13): when-vars must be an inline table { var = value, … }
+61:13 condition-parse-error <gate table value> [[bindings]] 'gate table value' (config.toml:61:13): when-vars['wm'] value must be an integer
+69:1 missing-input <input> [[bindings]] 'input' (config.toml:69:1): missing 'input'
+74:1 missing-action <action> [[bindings]] 'action' (config.toml:74:1): no action-* key provided
+89:20 action-set-parse-error <set value> [[bindings]] 'set value' (config.toml:89:20): action-set-value must be an integer
+94:15 action-keys-parse-error <keys> [[bindings]] 'keys' (config.toml:94:15): action-keys: unknown token 'action-keys must be a string or array of strings' in "action-keys"
+109:10 missing-input <inputs> [[fallbacks]] 'inputs' (config.toml:109:10): inputs must be an array of strings
+115:14 sequence-parse-error <sequence> [[sequence]] 'sequence' (config.toml:115:14): missing or non-integer 'timeout-ms'
+124:7 remap-parse-error <map> [[remap]] 'map' (config.toml:124:7): 'map' must be an inline table (`{ b = "left", … }`)
+129:7 remap-parse-error <map value.a> [[remap]] 'map value' (config.toml:129:7): map['a']: value must be a string (interpreted as action-keys)
+@fine = true
+▿ ChordCore.ChordConfig
+  ▿ options: ChordCore.ChordConfig.Options
+    - passthroughUnmatched: true
+    ▿ excludeApps: 1 element
+      - "com.apple.Safari"
+    - fnAutoArrows: true
+  ▿ bindings: 7 elements
+    ▿ ChordCore.Binding
+      - name: "scope"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 0
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.shell
+        - shell: "true"
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - a"
+      ▿ actionRaw: Optional("true")
+        - some: "true"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 22, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 22
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "elements"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 11
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      ▿ apps: Optional(["com.apple.Safari"])
+        ▿ some: 1 element
+          - "com.apple.Safari"
+      ▿ inputSource: Optional(["com.apple.keylayout.ABC"])
+        ▿ some: 1 element
+          - "com.apple.keylayout.ABC"
+      ▿ action: ChordCore.Action.shell
+        - shell: "true"
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - b"
+      ▿ actionRaw: Optional("true")
+        - some: "true"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 31, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 31
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "gate"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 8
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.shell
+        - shell: "true"
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - c"
+      ▿ actionRaw: Optional("true")
+        - some: "true"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 38, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 38
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "hold"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 5
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.setVariable
+        ▿ setVariable: (2 elements)
+          - name: "wm"
+          - value: 1
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - g"
+      ▿ actionRaw: Optional("wm")
+        - some: "wm"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 63, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 63
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "binding-5"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 37
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      - action: ChordCore.Action.noop
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - l"
+      - actionRaw: nil
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 96, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 96
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "per-app"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 46
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      - action: ChordCore.Action.noop
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - m"
+      - actionRaw: nil
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 101, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 101
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "map value.b"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 11
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 0
+          - .1: 8
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - b"
+      ▿ actionRaw: Optional("c")
+        - some: "c"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 126, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 126
+          ▿ column: Optional(1)
+            - some: 1
+  - fallbacks: 0 elements
+  - actionAliases: 0 key/value pairs
+  - inputAliases: 0 key/value pairs
+  - battery: nil

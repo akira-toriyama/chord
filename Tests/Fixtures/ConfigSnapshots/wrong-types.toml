@@ -1,0 +1,129 @@
+# Values of a type the key does not take.
+
+[options]
+passthrough-unmatched = "false"
+exclude-apps = ["com.apple.Safari", 7, true]
+fn-auto-arrows = 0
+
+[action-aliases]
+number = 3
+fine = "true"
+
+[input-aliases]
+number = 3
+
+[v-key-aliases]
+text = "1"
+
+[battery]
+threshold = "10"
+action-shell = 7
+
+[[bindings]]
+name = "scope"
+input = "cmd - a"
+action-shell = "true"
+apps = "com.apple.Safari"
+input-source = 3
+repeat = 1
+passthrough = "yes"
+
+[[bindings]]
+name = "elements"
+input = "cmd - b"
+action-shell = "true"
+apps = ["com.apple.Safari", 7]
+input-source = ["com.apple.keylayout.ABC", false]
+
+[[bindings]]
+name = "gate"
+input = "cmd - c"
+action-shell = "true"
+when-var = 3
+
+[[bindings]]
+name = "gate value"
+input = "cmd - d"
+action-shell = "true"
+when-var = "wm"
+when-var-value = "1"
+
+[[bindings]]
+name = "gate table"
+input = "cmd - e"
+action-shell = "true"
+when-vars = "wm"
+
+[[bindings]]
+name = "gate table value"
+input = "cmd - f"
+action-shell = "true"
+when-vars = { wm = "1" }
+
+[[bindings]]
+name = "hold"
+input = "cmd - g"
+action-set-var = "wm"
+hold-while = 3
+
+[[bindings]]
+name = "input"
+input = 3
+action-noop = true
+
+[[bindings]]
+name = "action"
+input = "cmd - h"
+action-shell = 3
+
+[[bindings]]
+name = "on up"
+input = "cmd - i"
+action-keys = "a"
+action-shell-on-up = 3
+
+[[bindings]]
+name = "set value"
+input = "cmd - j"
+action-set-var = "wm"
+action-set-value = "1"
+
+[[bindings]]
+name = "keys"
+input = "cmd - k"
+action-keys = 3
+
+[[bindings]]
+name = 7
+input = "cmd - l"
+action-noop = true
+
+[[bindings]]
+name = "per-app"
+input = "cmd - m"
+action-noop = true
+per-app = 3
+
+[[fallbacks]]
+name = "inputs"
+inputs = "cmd - a"
+action-noop = true
+
+[[sequence]]
+name = "sequence"
+prefix = "cmd - n"
+timeout-ms = "600"
+
+[[sequence.bindings]]
+input = "a"
+action-noop = true
+
+[[remap]]
+name = "map"
+modifiers = "cmd"
+map = "a"
+
+[[remap]]
+name = "map value"
+modifiers = "cmd"
+map = { a = 3, b = "c" }

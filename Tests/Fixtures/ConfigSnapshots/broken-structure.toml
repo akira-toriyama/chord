@@ -1,0 +1,142 @@
+# Names chord does not know, keys that are missing, and keys that do not go together.
+
+stray = 1
+
+[optionss]
+passthrough-unmatched = false
+
+[empty-table]
+
+[options]
+passthroughUnmatched = false
+
+[battery]
+threshhold = 5
+action-shell = "true"
+
+[[bindigs]]
+input = "cmd - a"
+action-noop = true
+
+[[bindings]]
+name = "typo"
+input = "cmd - a"
+action-noop = true
+passthrouh = true
+
+[[bindings]]
+name = "no input"
+action-noop = true
+
+[[bindings]]
+name = "no action"
+input = "cmd - b"
+
+[[bindings]]
+name = "typo and no action"
+input = "cmd - c"
+actoin-shell = "true"
+
+[[bindings]]
+name = "orphan value"
+input = "cmd - d"
+action-shell = "true"
+action-set-value = 2
+
+[[bindings]]
+name = "orphan gate value"
+input = "cmd - e"
+action-shell = "true"
+when-var-value = 2
+
+[[bindings]]
+name = "two gates"
+input = "cmd - f"
+action-shell = "true"
+when-var = "a"
+when-vars = { b = 1 }
+
+[[bindings]]
+name = "two lifetimes"
+input = "cmd - g"
+action-set-var = "a"
+hold-while = "cmd"
+hold-while-timeout = 5
+
+[[bindings]]
+name = "two owners"
+input = "cmd - h"
+action-toggle-var = "a"
+action-hold-var = "b"
+
+[[bindings]]
+name = "toggle on up"
+input = "cmd - i"
+action-noop = true
+action-toggle-var-on-up = "a"
+
+[[bindings]]
+name = "orphan speed"
+input = "cmd - j"
+action-noop = true
+action-drag-scroll-speed = 2
+
+[[bindings]]
+name = "apps twice"
+input = "cmd - k"
+action-noop = true
+apps = ["a"]
+
+[[bindings.per-app]]
+bundle-id = "b"
+
+[[bindings]]
+name = "no bundle id"
+input = "cmd - l"
+action-noop = true
+
+[[bindings.per-app]]
+action-shell = "true"
+appz = 1
+
+[[fallbacks]]
+name = "both"
+input = "cmd - m"
+inputs = ["cmd - n"]
+action-noop = true
+
+[[fallbacks]]
+name = "neither"
+action-noop = true
+
+[[sequence]]
+name = "childless"
+prefix = "cmd - o"
+timeout-ms = 600
+
+[[sequence]]
+name = "nested"
+prefix = "cmd - p"
+timeout-ms = 600
+
+[[sequence.sequence]]
+name = "inner"
+
+[[sequence.bindings]]
+input = "a"
+action-noop = true
+
+[[sequence]]
+name = "child typo"
+prefix = "cmd - q"
+timeout-ms = 600
+
+[[sequence.bindings]]
+input = "a"
+action-noop = true
+wat = 1
+
+[[remap]]
+name = "no map"
+modifiers = "cmd"
+huh = 1

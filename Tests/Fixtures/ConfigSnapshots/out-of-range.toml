@@ -1,0 +1,133 @@
+# Values of the right type that chord cannot use.
+
+[action-aliases]
+one = "say {{1}}"
+
+[input-aliases]
+cmd = "opt"
+empty = ""
+nested = "cmd + $ULTRA"
+fine = "cmd + opt"
+
+[v-key-aliases]
+zero = 0
+big = 256
+a = 5
+fine = 7
+
+[battery]
+threshold = 101
+action-shell = "true"
+
+[[bindings]]
+name = "input"
+input = "cmd - nokey"
+action-noop = true
+
+[[bindings]]
+name = "repeat"
+input = "cmd - a"
+action-noop = true
+repeat = "yolo"
+
+[[bindings]]
+name = "delay"
+input = "cmd - b"
+action-keys = ["a", "b"]
+action-keys-delay-ms = 0
+
+[[bindings]]
+name = "timeout"
+input = "cmd - c"
+action-set-var = "wm"
+hold-while-timeout = -1
+
+[[bindings]]
+name = "hold"
+input = "cmd - d"
+action-set-var = "wm"
+hold-while = ""
+
+[[bindings]]
+name = "speed"
+input = "cmd - e"
+action-drag-scroll = true
+action-drag-scroll-speed = 0
+
+[[bindings]]
+name = "axis"
+input = "cmd - f"
+action-drag-scroll = true
+action-drag-scroll-axis = "diagonal"
+
+[[bindings]]
+name = "max"
+input = "cmd - g"
+action-drag-scroll = true
+action-drag-scroll-max-ms = 0
+
+[[bindings]]
+name = "mission"
+input = "cmd - h"
+action-mission-control = "show-nothing"
+
+[[bindings]]
+name = "screenshot"
+input = "cmd - i"
+action-screenshot = "window"
+
+[[bindings]]
+name = "alias"
+input = "cmd - j"
+action-shell = "@missing"
+
+[[bindings]]
+name = "alias call"
+input = "cmd - k"
+action-shell = "@one"
+
+[[bindings]]
+name = "reserved"
+input = "cmd - l"
+action-set-var = "_seq_x"
+
+[[bindings]]
+name = "false noop"
+input = "cmd - m"
+action-keys = "a"
+action-noop = false
+
+[[bindings]]
+name = "false noop on up"
+input = "cmd - n"
+action-keys = "a"
+action-noop-on-up = false
+
+[[fallbacks]]
+name = "none"
+inputs = []
+action-noop = true
+
+[[sequence]]
+name = "never"
+prefix = "cmd - o"
+timeout-ms = 0
+
+[[sequence.bindings]]
+input = "a"
+action-noop = true
+
+[[remap]]
+name = "bare"
+modifiers = ""
+map = { a = "b" }
+
+[[remap]]
+name = "empty map"
+modifiers = "cmd"
+map = {}
+
+[[bindings]]
+name = "still here"
+input = "cmd - z"
+action-noop = true
