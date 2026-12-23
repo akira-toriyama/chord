@@ -31,11 +31,12 @@ import IOKit.hid
 /// pumps), so the device-matching, removal and input-report callbacks fire
 /// on the **main thread**. Every field is therefore touched on the main
 /// thread only (start/stop on the main actor, callbacks on the main run
-/// loop) — the `@unchecked Sendable` conformance documents that invariant,
-/// the same discipline [MacOSEventSource] uses. The handler is held
-/// strongly and reached from the C callbacks via an unretained `self`
-/// pointer; the Controller owns this source for the daemon's lifetime so
-/// the pointer never dangles.
+/// loop) — the `@unchecked Sendable` conformance documents that invariant.
+/// Unlike the event taps this source can stay there: a vendor report never
+/// goes to an app, so one that waits for a busy main thread is late, not
+/// leaked. The handler is held strongly and reached from the C callbacks via
+/// an unretained `self` pointer; the Controller owns this source for the
+/// daemon's lifetime so the pointer never dangles.
 public final class VKeyHIDSource: @unchecked Sendable {
     /// ZMK's default USB identity (`zmk/app/Kconfig`: `USB_DEVICE_VID` /
     /// `USB_DEVICE_PID`). Every ZMK-built device carries it — the fleet's
@@ -130,8 +131,8 @@ public final class VKeyHIDSource: @unchecked Sendable {
             mgr, VKeyHIDSource.deviceMatchedCallback, ctx)
         IOHIDManagerRegisterDeviceRemovalCallback(
             mgr, VKeyHIDSource.deviceRemovedCallback, ctx)
-        // Same run loop + mode as the CGEventTap (Controller.start runs on
-        // @MainActor, so this is the main run loop NSApplication.run pumps).
+        // Controller.start runs on @MainActor, so this is the main run loop
+        // NSApplication.run pumps.
         // Matches — the initial enumeration included — are delivered on
         // this run loop, so `deviceMatched` must not depend on anything
         // `start()` sets after this point.

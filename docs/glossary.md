@@ -490,7 +490,9 @@ Concepts on the concrete macOS side.
 
 Quartz Core Graphics' event tap. chord attaches to **`.cgSessionEventTap`**
 with **head-insert**. The mask includes `keyDown | keyUp | flagsChanged |
-mouseDown family | scrollWheel`.
+mouseDown family | scrollWheel`. The callback runs on the **tap thread**
+([Sources/ChordAdapterMacOS/TapThread.swift](../Sources/ChordAdapterMacOS/TapThread.swift)),
+which the [drag-scroll](#drag-scroll) tap shares.
 
 - code: [Sources/ChordAdapterMacOS/EventTap.swift](../Sources/ChordAdapterMacOS/EventTap.swift)
 - **Don't call it**: tap-subsystem (says nothing concrete), event-tap

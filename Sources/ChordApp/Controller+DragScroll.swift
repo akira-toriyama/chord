@@ -37,12 +37,12 @@ struct DragScrollSession {
 }
 
 /// Cross-thread drag-scroll state, in the same `nonisolated(unsafe)` +
-/// NSLock idiom as `sharedMatcher` / `pendingUps`. Every WRITE happens on
-/// the main run loop — the tap callback, the vkey run-loop source, the
-/// `@MainActor` control paths, and (by an explicit hop, see
-/// [startDragScroll]) the watchdog. The lock is what makes the off-main
-/// READ safe: `dragScrollStatus()` is answered on the query socket's
-/// serial queue.
+/// NSLock idiom as `sharedMatcher` / `pendingUps`. The mode is opened and
+/// closed only under [inputLock], from whichever thread. Opening it takes
+/// several steps, and a stop between two of them would leave the capture
+/// armed with no mode behind it: the wedge that no release ends. This lock
+/// is for the two paths that do not take that one: `dragScrollStatus()`, on
+/// the query socket's serial queue, and [handleMotion], on the tap thread.
 nonisolated(unsafe) private var dragScrollSession: DragScrollSession?
 private let dragScrollLock = NSLock()
 
@@ -55,19 +55,6 @@ private let dragScrollLock = NSLock()
 /// out what is eating their pointer. Guarded by [dragScrollLock] because the
 /// writer is `loadConfig` and the reader is the tap callback.
 nonisolated(unsafe) private var motionAvailable = false
-
-/// Run `body` on the mode's single writer thread — inline when already
-/// there. Same shape as `MacOSMotionSource.setCapturing`, and for the same
-/// reason: hopping when we are already on main would only add a scheduling
-/// delay, and it would put the watchdog's effect out of reach of a
-/// synchronous test.
-private func onMain(_ body: @escaping @Sendable () -> Void) {
-    if Thread.isMainThread {
-        body()
-    } else {
-        DispatchQueue.main.async(execute: body)
-    }
-}
 
 #if DEBUG
     /// Watchdog scheduler. Shares `DispatchStateScheduler` with the variable
@@ -95,8 +82,8 @@ private func onMain(_ body: @escaping @Sendable () -> Void) {
 private let extendIntervalNs: UInt64 = 250_000_000
 
 extension Controller {
-    /// Open the mode. Called from the tap callback, inline in the consume
-    /// decision for the binding's key-down.
+    /// Open the mode. Called from [handle], inline in the consume decision
+    /// for the binding's key-down, so under [inputLock].
     ///
     /// `trigger` is the EVENT's trigger, not the binding's — a `[[fallbacks]]`
     /// row carries `.anyKey`, while the release that has to close the mode
@@ -165,17 +152,9 @@ extension Controller {
         // into `max-ms`.
         let weakSelf = WeakWrap(self)
         let token = dragScrollScheduler.schedule(afterMs: spec.maxMs) {
-            // Hop to main before touching the mode, so it has exactly ONE
-            // writer thread. Every other mutation already happens there (the
-            // tap callback, the vkey run-loop source and the @MainActor
-            // control paths all run on the main run loop). Firing on the
-            // timer's own queue instead would leave two windows open: the
-            // session could be nil'd between a concurrent start's two lock
-            // acquisitions, and `setCapturing(false)` would take
-            // MacOSMotionSource's asynchronous branch — landing its
-            // `tapEnable(false)` on a SUCCESSOR session, which then stays
-            // live in the table while capturing nothing.
-            onMain {
+            // On the timer's own queue, not on the main thread: the mode has
+            // to end while that one is busy, too.
+            inputLock.withLock {
                 weakSelf.value?.stopDragScroll(
                     trigger: trigger,
                     reason: "watchdog (\(spec.maxMs)ms)")
@@ -203,7 +182,8 @@ extension Controller {
     /// Close the mode. `trigger` scopes the stop to one session: the
     /// watchdog for a mode that already ended (and was replaced by a new
     /// one) must not tear down its successor. Pass `nil` to stop
-    /// unconditionally — reload / pause / shutdown.
+    /// unconditionally — reload / pause / shutdown. The caller holds
+    /// [inputLock].
     nonisolated func stopDragScroll(trigger: Trigger?, reason: String) {
         dragScrollLock.lock()
         guard let live = dragScrollSession else {
@@ -222,9 +202,9 @@ extension Controller {
         log.line("drag-scroll: stop '\(live.bindingName)' (\(reason))")
     }
 
-    /// One pointer delta arrived while the mode is open. Runs on the
-    /// motion tap's run loop (the main thread), synchronously inside its
-    /// callback — so this must stay allocation-light and lock-brief.
+    /// One pointer delta arrived while the mode is open. Runs on the tap
+    /// thread, synchronously inside the motion tap's callback — so this must
+    /// stay allocation-light and lock-brief.
     nonisolated func handleMotion(_ delta: MotionDelta) {
         dragScrollLock.lock()
         guard var live = dragScrollSession else {

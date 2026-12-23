@@ -65,8 +65,8 @@ public final class Controller {
     }
 
     public func stop() {
-        stopDragScroll(trigger: nil, reason: "daemon stop")
         source.stop()
+        inputLock.withLock { stopDragScroll(trigger: nil, reason: "daemon stop") }
         vkeySource.stop()
         motionSource.stop()
         for o in observers {
@@ -80,10 +80,11 @@ public final class Controller {
     }
 
     nonisolated private func handle(_ event: InputEvent) -> EventOutcome {
-        // The tap callback fires on its own run loop thread. We read
-        // the lock-published matcher snapshot via `matcherSnapshot()`
-        // (an NSLock guards the shared slot) and act without bouncing
-        // to main — main bounces would deadlock the tap.
+        // The tap callback runs on its own thread, a v-key report on the
+        // main thread. Both act right here: waiting for the main thread
+        // would hand the user's key to the app whenever it is busy.
+        inputLock.lock()
+        defer { inputLock.unlock() }
         if isPaused() {
             emitWatch(event: event, outcome: "passthrough (paused)")
             return .passthrough
@@ -339,6 +340,7 @@ public final class Controller {
     /// dropped a binding that owned a variable, leaving state nothing can
     /// ever clear. Clean slate on reload sidesteps the leak (and matches
     /// the user's mental model: "reload restarts the daemon's state").
+    /// The caller holds [inputLock].
     nonisolated private func resetState() {
         // Close any open drag-scroll first. The reload may have dropped the
         // binding that owns it, and a pinned cursor no binding can release
@@ -571,14 +573,16 @@ public final class Controller {
     }
 
     private func setPaused(_ value: Bool) {
-        pauseLock.lock()
-        pausedFlag = value
-        pauseLock.unlock()
-        // `daemon --pause` means "chord stops eating input". A pinned
-        // cursor is the loudest form of eating input, so it has to go too
-        // — the paused hot path returns before the matcher and would
-        // never reach the release that closes the mode.
-        if value { stopDragScroll(trigger: nil, reason: "paused") }
+        inputLock.withLock {
+            pauseLock.lock()
+            pausedFlag = value
+            pauseLock.unlock()
+            // `daemon --pause` means "chord stops eating input". A pinned
+            // cursor is the loudest form of eating input, so it has to go too
+            // — the paused hot path returns before the matcher and would
+            // never reach the release that closes the mode.
+            if value { stopDragScroll(trigger: nil, reason: "paused") }
+        }
         let status = value ? "paused" : "resumed"
         log.line("control: \(status)")
         Control.writeStatus("\(status) bindings=\(matcher.bindings.count)")
@@ -611,15 +615,17 @@ public final class Controller {
                 fallbacks: result.config.fallbacks,
                 excludeApps: result.config.options.excludeApps,
                 fnAutoArrows: result.config.options.fnAutoArrows)
-            publishMatcher()
-            publishConfigMeta(
-                actionAliases: result.config.actionAliases.count,
-                inputAliases: result.config.inputAliases.count)
             // Reload wipes the variable store — the new config may
             // have removed the binding that owned a variable, and a
             // stale entry no one can clear would silently keep a
             // condition-gated binding alive.
-            resetState()
+            inputLock.withLock {
+                publishMatcher()
+                resetState()
+            }
+            publishConfigMeta(
+                actionAliases: result.config.actionAliases.count,
+                inputAliases: result.config.inputAliases.count)
             publishBatteryWatch(result.config.battery)
             let undef = result.warnings.lazy
                 .filter { $0.kind == .undefinedActionAlias }
@@ -791,6 +797,16 @@ final class WeakWrap: @unchecked Sendable {
     init(_ v: Controller) { self.value = v }
 }
 
+/// One input event at a time, and none halfway through a reload, a pause or
+/// the end of a drag-scroll. The tap callback, the v-key reports (main
+/// thread), the control paths (main thread) and the drag-scroll watchdog (its
+/// timer's queue) all take it around what they do to the state below.
+///
+/// The tap thread waits for it inside its callback, so nobody may hold it
+/// across work that can block. The locks below stay for the readers that do
+/// not take this one: the query socket and the motion callback.
+let inputLock = NSLock()
+
 // File-private cross-thread state: the tap callback thread reads
 // the latest published Matcher snapshot; the @MainActor controller
 // writes it after a config reload. Hoisted out of the @MainActor
@@ -842,8 +858,7 @@ final class DispatchTimerToken: StateSchedulerToken, @unchecked Sendable {
 /// OS modifier mask, used to detect mask-entry / mask-exit transitions
 /// against each `Binding.trigger == .modifiersOnly` row. Updated on
 /// every `.modifiersChanged` event before firing the corresponding
-/// bindings. NSLock-guarded same as pendingUps — tap thread is the
-/// sole writer.
+/// bindings. NSLock-guarded same as pendingUps.
 nonisolated(unsafe) var sharedPrevMods: Modifiers = []
 let prevModsLock = NSLock()
 
@@ -895,10 +910,12 @@ private struct BatteryWatch {
         /// store) is module-global and shared across instances, so this resets
         /// it first — each test starts from a clean slate regardless of order.
         func startForTesting(matcher: Matcher) throws {
-            resetState()
             Controller.resetDragScrollSeamsForTesting()
             self.matcher = matcher
-            publishMatcher()
+            inputLock.withLock {
+                publishMatcher()
+                resetState()
+            }
             // Same gate production uses: a matcher with an
             // `action-drag-scroll` binding gets the injected MotionSource
             // wired, one without never touches it.

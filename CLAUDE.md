@@ -82,7 +82,7 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
   その protocol の性質をどちらも持たないからである: 動きは Matcher に決して届かず、arm されている間は
   どの event も無条件に consume されるので、consume/pass の戻り値は意味を持たない。下の drag-scroll の節を
   参照。
-- **EventSource は callback に基づき、AsyncStream ではない**。CGEventTap の callback は tap の run loop で
+- **EventSource は callback に基づき、AsyncStream ではない**。CGEventTap の callback は tap の thread で
   発火し、consume / pass の判断を *必ず* 同期で返さなければならない。AsyncStream はこの経路に合わない形で
   ある。消費側が event を引き出すころには、OS はもうそれを別の場所へ届けている。この継ぎ目を
   「現代化」しない。
@@ -91,8 +91,15 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 
 どの binding も、元の event を *飲み込む* ことに存在理由がある。以下のすべては、この契約に依存する:
 
-- 判断は **tap の callback の中で**、同期で、tap の run loop の thread の上で行う。handler の closure
-  [Controller.handle(_:)](Sources/ChordApp/Controller.swift) は、そこから inline で呼ばれる。
+- 判断は **tap の callback の中で**、同期で、tap の thread
+  （[Sources/ChordAdapterMacOS/TapThread.swift](Sources/ChordAdapterMacOS/TapThread.swift)）の上で行う。
+  handler の closure [Controller.handle(_:)](Sources/ChordApp/Controller.swift) は、そこから inline で呼ばれる。
+- **callback は main thread を待ってはならない**。macOS は、約 1 秒答えない tap を無効にし、待っていた event を
+  app に渡す。tap を main の run loop に置くと、main が止まっている間のショートカットが、そのまま app に
+  入力される。
+- **入力の状態を変えるものは、`inputLock`（Controller.swift）の下で動く**: `handle`（tap の thread と、v-key の
+  main）、reload、pause、停止、drag-scroll の watchdog。callback がこの lock を待つので、止まりうる処理を
+  この lock の下で行わない。
 - v2 は、契約を **down/up の対の consume** に広げた: down を飲み込んだら、対応する up も飲み込む
   （Controller の `pendingUps` の表で追う）。OS はどちらの半分も見ない。この対が無いと、OS は、押されるのを
   見ていない key の「幽霊の」key-up を受け取る。詳しくは、下の「key-up と対の consume」の節を参照。
@@ -329,11 +336,11 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
   autorepeat（frontmost の app が変わった、条件の変数が反転した）は entry を上書きする。以前はどちらも、
   watchdog まで cursor を固定したままにした。`stopDragScroll` は trigger で範囲を限るので、何も所有しない
   release は no-op になる。`chord query --status` は `drag_scroll` を報告するので、固着を外から診断できる。
-- **mode に書き込む thread は main の 1 つだけである。** tap の callback、vkey の run-loop source、
-  `@MainActor` の制御の経路は、もともとそこで動き、watchdog は明示的にそこへ移る（`onMain`）。以前のように
-  timer 自身の queue で発火すると、disarm が *後継の* session に当たることがあった — 表の上では生きて
-  いるのに、何も捕まえていない。`dragScrollLock` が残っているのは、`dragScrollStatus()` が main の外、
-  query の socket の queue で答えるため。
+- **mode を開くことと閉じることは、`inputLock` の下だけで行う。** 開くには、session を書く、watchdog を
+  予約する、capture を arm する、の 3 段がある。別の thread の pause や watchdog がその間に入ると、session が
+  無いのに capture だけが arm されたままになり、release では閉じられない。`setCapturing` はどの thread でも
+  その場で終わる。`dragScrollLock` は、`inputLock` を取らない 2 つのためにある: query の socket の queue で答える
+  `dragScrollStatus()` と、tap の thread の `handleMotion`。
 - **motion source が install されなかった drag-scroll の binding は consume しない。**
   `maybeStartMotionSource` は成否を記録し（`setMotionAvailable`）、`startDragScroll` は capture が無いと
   `false` を返し、`handle` は event をそのまま流す。実行できないことが分かっている action のために key を

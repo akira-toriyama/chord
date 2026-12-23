@@ -32,34 +32,45 @@ import Foundation
 /// crash mid-warp just stops warping.
 ///
 /// Threading: identical to [MacOSEventSource] — `start` / `stop` are
-/// `@MainActor` and the tap is scheduled on the main run loop, so the
-/// callback fires on the main thread and must return synchronously.
-/// `setCapturing` is the exception: the watchdog timer calls it from its
-/// own queue, so it hops to main when it isn't already there.
+/// `@MainActor`, and the callback runs on the [TapThread]. The key-down that
+/// opens the mode is answered there while the main thread is busy, so the pin
+/// has to hold there too. `setCapturing` acts at once on whichever thread
+/// calls it.
 public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
+    /// Guards the four fields below.
+    private let lock = NSLock()
     private var tap: CFMachPort?
-    private var runLoopSource: CFRunLoopSource?
     private var handler: (@Sendable (MotionDelta) -> Void)?
 
     /// Where the cursor is pinned for the current drag. Written on arm,
-    /// read on every motion event. Main thread only.
+    /// read on every motion event.
     private var anchor: CGPoint?
     /// Whether delivery is armed. Distinguishes "we disabled the tap" from
     /// "the system disabled the tap", so the watchdog re-enable in the
     /// callback doesn't resurrect a mode we deliberately ended.
     private var capturing = false
 
-    public init() {}
+    private let createTap: TapThread.CreateTap
+    private let warp: @Sendable (CGPoint) -> Void
+
+    public convenience init() {
+        self.init(createTap: TapThread.createSessionTap) { CGWarpMouseCursorPosition($0) }
+    }
+
+    init(createTap: @escaping TapThread.CreateTap, warp: @escaping @Sendable (CGPoint) -> Void) {
+        self.createTap = createTap
+        self.warp = warp
+    }
 
     @MainActor
     public func start(
         handler: @escaping @Sendable (MotionDelta) -> Void
     ) throws {
-        if tap != nil {
+        if lock.withLock({ tap != nil }) {
             log.line("motion-tap: already installed")
             return
         }
-        self.handler = handler
+        lock.withLock { self.handler = handler }
 
         // `mouseMoved` covers the no-button case. The `*Dragged` variants
         // are what the OS sends instead once a mouse button is down —
@@ -72,59 +83,39 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
         var mask: CGEventMask = 0
         for t in types { mask |= CGEventMask(1) << CGEventMask(t.rawValue) }
 
-        let info = Unmanaged.passUnretained(self).toOpaque()
         guard
-            let port = CGEvent.tapCreate(
-                tap: .cgSessionEventTap,
-                place: .headInsertEventTap,
-                options: .defaultTap,
-                eventsOfInterest: mask,
-                callback: MacOSMotionSource.tapCallback,
-                userInfo: info
-            )
+            let port = TapThread.add(
+                mask, owner: self, callback: MacOSMotionSource.tapCallback, create: createTap)
         else {
             log.line("motion-tap: tapCreate failed — Accessibility not granted?")
             throw EventTapError.tapCreateFailed
         }
-
-        let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes)
         // Installed DISARMED: nothing is delivered until a drag-scroll
         // binding fires. This is the whole point of the separate tap.
         CGEvent.tapEnable(tap: port, enable: false)
-        self.tap = port
-        self.runLoopSource = src
+        lock.withLock { tap = port }
         log.line("motion-tap: installed, disarmed (mask=0x\(String(mask, radix: 16)))")
     }
 
     @MainActor
     public func stop() {
-        applyCapturing(false)
-        if let src = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes)
+        setCapturing(false)
+        let port = lock.withLock {
+            defer {
+                tap = nil
+                handler = nil
+            }
+            return tap
         }
-        tap = nil
-        runLoopSource = nil
-        handler = nil
+        if let port { TapThread.remove(port, owner: self) }
         log.line("motion-tap: stopped")
     }
 
+    /// The tap is switched inside the lock, so that of two threads the last
+    /// to change `capturing` is also the last to switch it.
     public nonisolated func setCapturing(_ on: Bool) {
-        // The common caller is the tap callback, which already runs on the
-        // main thread — do it inline there so arming takes effect before
-        // the consume decision returns. The watchdog fires on its own
-        // queue, where the hop is both necessary and free (it is rare).
-        if Thread.isMainThread {
-            MainActor.assumeIsolated { applyCapturing(on) }
-        } else {
-            DispatchQueue.main.async { [weak self] in
-                MainActor.assumeIsolated { self?.applyCapturing(on) }
-            }
-        }
-    }
-
-    @MainActor
-    private func applyCapturing(_ on: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
         guard let port = tap, capturing != on else { return }
         capturing = on
         if on {
@@ -153,7 +144,8 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
             // Only resurrect a tap the system disabled under us. Our own
             // `tapEnable(false)` can surface here too, and re-enabling
             // that would restart a mode the user just ended.
-            if me.capturing, let port = me.tap {
+            me.lock.withLock {
+                guard me.capturing, let port = me.tap else { return }
                 CGEvent.tapEnable(tap: port, enable: true)
                 log.line("motion-tap: re-enabled after \(type.rawValue)")
             }
@@ -163,12 +155,11 @@ public final class MacOSMotionSource: MotionSource, @unchecked Sendable {
         // Armed ⇒ the pointer belongs to chord for this span: pin it, read
         // the delta, and swallow the event so nothing downstream sees a
         // pointer that (visually) never moved.
-        guard me.capturing, let handler = me.handler else {
-            return Unmanaged.passUnretained(event)
+        let (handler, anchor) = me.lock.withLock {
+            me.capturing ? (me.handler, me.anchor) : (nil, nil)
         }
-        if let anchor = me.anchor {
-            CGWarpMouseCursorPosition(anchor)
-        }
+        guard let handler else { return Unmanaged.passUnretained(event) }
+        if let anchor { me.warp(anchor) }
         let dx = event.getIntegerValueField(.mouseEventDeltaX)
         let dy = event.getIntegerValueField(.mouseEventDeltaY)
         // No per-event log.debug here on purpose: this fires ~96×/s while
