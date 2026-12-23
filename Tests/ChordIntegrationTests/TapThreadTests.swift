@@ -30,17 +30,21 @@ private final class FakeTap: @unchecked Sendable {
                     tap?.deliver()
                 }, nil, nil)
             FakeTap.all.withLock { $0[CFMachPortGetPort(port)] = self }
-            lock.withLock {
-                self.port = port
-                self.callback = callback
-                self.userInfo = userInfo
-            }
+            lock.lock()
+            self.port = port
+            self.callback = callback
+            self.userInfo = userInfo
+            lock.unlock()
             return port
         }
     }
 
     private func deliver() {
-        let (callback, userInfo, next) = lock.withLock { (callback!, userInfo, next!) }
+        lock.lock()
+        let callback = self.callback!
+        let userInfo = self.userInfo
+        let next = self.next!
+        lock.unlock()
         let proxy = OpaquePointer(bitPattern: 1)!
         next.answer(callback(proxy, next.event.type, next.event, userInfo) != nil)
     }
@@ -50,15 +54,13 @@ private final class FakeTap: @unchecked Sendable {
     func send(_ event: CGEvent) -> Bool? {
         nonisolated(unsafe) var reachesApp: Bool?
         let answered = DispatchSemaphore(value: 0)
-        lock.withLock {
-            next = (
-                event,
-                {
-                    reachesApp = $0
-                    answered.signal()
-                }
-            )
+        let answer = { (passed: Bool) in
+            reachesApp = passed
+            answered.signal()
         }
+        lock.lock()
+        next = (event, answer)
+        lock.unlock()
         var message = mach_msg_header_t()
         message.msgh_bits = UInt32(MACH_MSG_TYPE_MAKE_SEND)
         message.msgh_size = UInt32(MemoryLayout<mach_msg_header_t>.size)
