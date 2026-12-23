@@ -337,11 +337,11 @@ strict-side: `"lcmd"`, `"rcmd"`, `"lopt"`, `"ropt"`, `"lctrl"`, `"rctrl"`, `"lsh
 | `"per-app-parse-error"` | an invalid `[[bindings.per-app]]` line (missing bundle-id, mutual-exclusion violation with `apps`) (chord 0.8.0+) |
 | `"action-alias-call-error"` | `@name(args)` with missing arguments / unparsable args (chord 0.9.0+) |
 | `"unknown-option-key"` | an unrecognized key inside `[options]` (typo detection; chord 0.9.0+) |
-| `"unknown-key"` | a key unknown to the descriptor on a `[[bindings]]` / `[[fallbacks]]` / `[[sequence]]` / `[[remap]]` (and nested `per-app` / `sequence.bindings`) line (typos like `actoin-shell`), **or a typo in a top-level section header itself (`[[bindigs]]` / `[optoins]`)**. Either way the runtime silently ignores it; `--strict` exits 1. The known catalog (section names + each section's keys) is the same `ChordConfigSchema` descriptor that drives `--emit-schema` (#52-bounded) |
+| `"unknown-key"` | a key or a table that config.toml does not have, at any depth: a typo like `actoin-shell`, **or a misspelled header (`[[bindigs]]` / `[optoins]`)**, which loses everything under it. The runtime ignores it; `--strict` exits 1. Known is what `ChordConfigSchema` declares, which is also what `--emit-schema` prints |
 | `"duplicate-binding-name"` | multiple user-named `[[bindings]]` lines share a name (synthetic `binding-N` names excluded) |
 | `"v-key-alias-invalid"` | a `[v-key-aliases]` value is non-integer / out of range (outside 1–255) / a name shadows a builtin key, modifier, or the `v-key` wildcard (chord 0.10.0+) |
 | `"battery-invalid"` | the `[battery]` table cannot run: `threshold` missing or outside 1–100, `action-shell` missing or empty — the whole watch is disabled. A wrong TOML type on either key is `field-type-mismatch`, an unresolvable `@name` is `undefined-action-alias` / `action-alias-call-error`, an unknown key is `unknown-key` (chord 3.1.0+) |
-| `"field-type-mismatch"` | an optional `[options]` / `[[bindings]]` field **exists but has the wrong TOML type** (e.g. `passthrough = "true"`, `input-source = 3`). The loader reads via `?.asBool` / `?.asArray`, so a mistyped field silently skips → the default stays and the field "does nothing". A non-string element in an array field (silently dropped by compactMap) reports one entry under the same kind. `--strict` exits 1 (chord 0.10.0+) |
+| `"field-type-mismatch"` | a key **exists but its value has the wrong TOML type** (e.g. `passthrough = "true"`, `when-var = 3`), in a place where no other kind says so. The value is not used and the default stays. In a list, each element of the wrong type is one entry. `--strict` exits 1 (chord 0.10.0+) |
 | `"other"` | future catch-all |
 
 ---
@@ -800,7 +800,7 @@ is that domain's help.
 | `config --validate` | parse the config, report warnings/drops (accepts `--strict` / `--json`) | 0 / 1 (strict + issues, or the config does not parse) |
 | `config --show` | print the current parse result (accepts `--json` / `--include-dropped`) | 0 / 1 (the config does not parse) |
 | `config --doctor` | health report (sill `DoctorReport`; accepts `--json`): AX permission and bindings are verdicts; Input Monitoring, the config file and daemon liveness (a process holds `/tmp/chord.lock`, with its pid) are facts — a lock file that cannot be read is a failed verdict | 0 / 1 (a verdict failed) |
-| `config --emit-schema` | print the config.toml INPUT JSON Schema (Draft-07) to stdout (for taplo completion; generated from the `ChordConfigSchema` descriptor. Regenerate the committed copy with `chord config --emit-schema > config.schema.json`) | 0 |
+| `config --emit-schema` | print the config.toml INPUT JSON Schema (Draft-07) to stdout (for taplo completion; generated from the `ChordConfigSchema` declaration. Regenerate the committed copy with `chord config --emit-schema > config.schema.json`) | 0 |
 | `config --observe` | stream pressed keycodes / mouse buttons / modifier sides live (discovery; nothing consumed) | 0 / 1 (no AX grant, tap failed) |
 
 ### `daemon` domain (lifecycle — mostly talks to the daemon over DNC; no daemon is exit 3)

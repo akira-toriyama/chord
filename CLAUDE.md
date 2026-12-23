@@ -420,11 +420,13 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 
 ### TOML parser
 
-- **TOML の parse は swift-toml-edit の `Toml` module に任せている**（Sill-1 — family で唯一の TOML の
-  実装）。[Sources/ChordCore/TOML.swift](Sources/ChordCore/TOML.swift) は薄い shim で、
-  `@_exported import Toml` + `public typealias TOML = Toml` だけなので、既存の `TOML.parse` /
-  `TOML.Value` の参照は変わらずに解決する。以前の手書きの parser（wand の `parseTOMLSubset` から移植）は、
-  chord が swift-toml-edit に移ったとき（sill 0.11.0 のころ）に退役した。
+- **config.toml の読み込みは sill の `ConfigSchema` に任せている。** 宣言は
+  [Sources/ChordCore/Config+Spec.swift](Sources/ChordCore/Config+Spec.swift) の `ChordConfigSchema` 1 つで、decode、
+  検査、`config --emit-schema` のすべてがそこから出る。key を足すときは、ここに足す。trigger や action のように値に
+  文法がある key は `schemaOnly` で宣言し、行の parser（`Config+*.swift`）が同じ tree から読む。
+- **1 つの誤りの報告は 1 回。** sill の検査と行の parser は、同じ行の同じ誤りを見る。
+  [Config+Report.swift](Sources/ChordCore/Config+Report.swift) の `merge` が、parser の報告した行では sill の報告を
+  外す。知らない key と、sill が decode する key（`scopeFields`）は、いつも sill が報告する。
 - **inline table は使え**、chord はそれに依存している: `when-vars = { a = 1, b = 2 }`（`[when]` の条件 —
   Config+Condition.swift）と `[[remap]] map = { … }`（Config+Remap.swift）は、どちらも
   `Toml.Value.table` を decode する。新しい `.toml` の書き方の上限は、swift-toml-edit の TOML 1.0 の完全な
@@ -550,7 +552,7 @@ Settings で許可し直すか、許可が残るように永続の証明書（`s
   単独で動き、daemon は要らない: `config --validate`（`--strict` / `--json`）/ `config --show`
   （`--json` / `--include-dropped`）/ `config --doctor`（`--json`）/ `config --emit-schema` /
   `config --observe`。このうち `config --emit-schema` は、config.toml の INPUT の JSON Schema（Draft-07、
-  editor の補完用）を、`ChordConfigSchema` の descriptor から出す。コミットしてある `config.schema.json` は
+  editor の補完用）を、`ChordConfigSchema` の宣言から出す。コミットしてある `config.schema.json` は
   `chord config --emit-schema > config.schema.json` で作り直す。**`daemon` domain** は寿命の管理で、
   daemon が動いていないときの制御の verb は `3` で終わる: `daemon --reload`（`--dry-run`）/
   `daemon --quit` / `daemon --pause` / `daemon --resume` / `daemon --toggle` / `daemon --show` /
@@ -798,11 +800,8 @@ chord の API / architecture の決定のもとになった外部の資料。小
 ### 形式と慣習
 
 - [TOML 1.0.0 spec](https://toml.io/en/v1.0.0)
-  *(reviewed 2026-05-24)* — chord の config が実装する文法。TOML の parse は swift-toml-edit の `Toml` module
-  （TOML 1.0 の全体）に任せ、`Sources/ChordCore/TOML.swift` は薄い shim である。inline table は使え、chord は
-  それに依存している（`when-vars = { a = 1, b = 2 }`、`[[remap]] map = { … }`）。以前の、手書きの subset の
-  parser は退役した。新しい `.toml` の書き方の上限は、swift-toml-edit の対応で決まり、手元の parser の予算では
-  決まらない。
+  *(reviewed 2026-05-24)* — chord の config が実装する文法。parse は swift-toml-edit の `Toml` module
+  （TOML 1.0 の全体）が行う。新しい `.toml` の書き方の上限は、swift-toml-edit の対応で決まる。
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
   *(reviewed 2026-07-20)* — **退役した祖先** で、由来のためだけに残している。その
   `<type>(<scope>)<!>: <subject>` の文法は、もう書くものではない: 今は先頭の `:code:` が type である（「慣習」を
@@ -857,11 +856,11 @@ target の正確な配線は、[Package.swift](Package.swift) が事実である
 
 - **[sill](https://github.com/akira-toriyama/sill)** — 共用の theming / CLI の土台。設計 →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。chord は headless なので
-  theming は使わず、純粋な atom だけを使う: `CLIKit`（CLI の文法）、`ConfigSchema`（descriptor の型 +
-  `config --emit-schema` の裏の Draft-07 への lowering）、`LogKit`（process の logger）、`FileWatch`（config の
-  自動 reload の watcher）、`DaemonKit`（daemon とその CLI をつなぐもの: lock、制御の post、status file）。
-  [Package.swift](Package.swift) が宣言するのはこの 5 つの product で、`Sources/` の `import` が名指す sill の
-  module もこれだけである。sill の theming の major がここをただで通り過ぎるのは、このためである。
+  theming は使わず、純粋な atom だけを使う: `CLIKit`（CLI の文法）、`ConfigSchema`（config.toml の宣言。読み込み、
+  検査、editor 用の schema）、`Glob`（bundle id と input source の `*` / `?` の照合）、`LogKit`（process の
+  logger）、`FileWatch`（config の自動 reload の watcher）、`DaemonKit`（daemon とその CLI をつなぐもの: lock、制御の
+  post、status file）。[Package.swift](Package.swift) が宣言するのはこの 6 つの product で、`Sources/` の `import` が
+  名指す sill の module もこれだけである。sill の theming の major がここをただで通り過ぎるのは、このためである。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML の実装
   （`Toml` module。Swift の toml_edit）。chord は config.toml の parse に使う。
 
