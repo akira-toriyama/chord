@@ -45,8 +45,9 @@ class Chord < Formula
     icns = "assets/icon/chord.icns"
     cp icns, app/"Contents/Resources/AppIcon.icns" if File.exist?(icns)
 
-    # Stamp the release version. The one in the committed Info.plist is
-    # written by hand.
+    # Stamp the release version, as package.sh does from the tag: a
+    # tarball has no tag, and the committed Info.plist value is only a
+    # fallback.
     system "/usr/libexec/PlistBuddy", "-c",
            "Set :CFBundleShortVersionString #{version}", app/"Contents/Info.plist"
 
@@ -153,20 +154,16 @@ class Chord < Formula
   end
 
   test do
-    assert_path_exists prefix/"Chord.app/Contents/MacOS/chord"
-    # --version and `config --validate` touch no event tap / AX — safe
-    # in the brew test sandbox. chord reads
-    # $XDG_CONFIG_HOME/chord/config.toml; the shipped template stands
-    # in for the user's file.
-    assert_match version.to_s, shell_output("#{bin}/chord --version")
-    # chord --version prints a constant from chord's source, so the two
-    # versions that install writes have checks of their own: the plist in the
-    # binary, and Chord.app's Info.plist.
-    assert_match "\"CFBundleShortVersionString\" = \"#{version}\";",
-                 shell_output("launchctl plist __TEXT,__info_plist #{bin}/chord")
-    assert_equal version.to_s,
-                 shell_output("plutil -extract CFBundleShortVersionString raw " \
-                              "#{prefix}/Chord.app/Contents/Info.plist").chomp
+    chord = prefix/"Chord.app/Contents/MacOS/chord"
+    assert_path_exists chord
+    # Started through the bin/chord symlink, chord prints the version in the
+    # binary's own plist. Started inside Chord.app, it prints the version in
+    # the bundle's Info.plist. --version and `config --validate` touch no
+    # event tap / AX — safe in the brew test sandbox.
+    assert_equal "chord #{version}\n", shell_output("#{bin}/chord --version")
+    assert_equal "chord #{version}\n", shell_output("#{chord} --version")
+    # chord reads $XDG_CONFIG_HOME/chord/config.toml; the shipped template
+    # stands in for the user's file.
     (testpath/"chord").mkpath
     cp pkgshare/"config.toml", testpath/"chord/config.toml"
     ENV["XDG_CONFIG_HOME"] = testpath.to_s

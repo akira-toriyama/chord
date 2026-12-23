@@ -87,10 +87,10 @@ private func chordDaemonMayRun() -> Bool {
 
     // MARK: - top level
 
-    @Test func versionReportsCurrentString() {
+    @Test func versionPrintsTheBundleVersion() {
         let out = run(["--version"])
         #expect(out?.exitCode == 0)
-        #expect(out?.stdout == "chord \(ChordVersion.current)\n")
+        #expect(out?.stdout == "chord \(ChordApp.version)\n")
         #expect(out?.stderr == "")
         #expect(run(["-V"]) == out)
     }

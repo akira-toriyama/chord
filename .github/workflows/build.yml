@@ -27,15 +27,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Build/test/smoke only: the sync checks, swift-build and the smoke
+          # Build/test/smoke only: the sync check, swift-build and the smoke
           # step never push, and SPM resolves only public deps — drop the
           # persisted checkout token. t-yaxa
           persist-credentials: false
-
-      # chord-specific: fail fast if the version strings drift between
-      # ChordVersion.current and Info.plist before the expensive build.
-      - name: check version sync (Swift / Info.plist)
-        run: ./scripts/check-version-sync.sh
 
       # chord-specific: fail fast (no toolchain needed) if a ConfigWarning.Kind
       # raw value drifts across the Swift enum / wire schema / glossary. The
