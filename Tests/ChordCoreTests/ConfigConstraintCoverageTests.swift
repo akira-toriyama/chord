@@ -1,7 +1,7 @@
 import Testing
 @testable import ChordCore
 
-/// #138-B: `x-chord-constraints` surfaces the runtime-only rules (the ones
+/// #138-B: `x-constraints` surfaces the runtime-only rules (the ones
 /// Draft-07 cannot express) in editor hover. This guards COMPLETENESS, not text
 /// identity with the interpolated `ConfigWarning` messages: every
 /// `ConfigWarning.Kind` must be CLASSIFIED — either surfaced via the
@@ -16,7 +16,7 @@ import Testing
     /// decision), or a non-binding/table-level concern.
     static let notSurfaced: Set<ConfigWarning.Kind> = [
         .configNotFound,  // file-level, not a binding rule
-        .missingInput,  // schema: `required: ["input"]`
+        .missingInput,  // schema: `input`, or `per-app` / `inputs` where the row may have one
         .missingAction,  // schema: action-* `anyOf`
         .unknownInputToken,  // leaf-DSL parse (daemon authority)
         .actionKeysParseError,  // leaf-DSL parse

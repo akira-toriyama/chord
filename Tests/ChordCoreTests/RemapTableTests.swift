@@ -1,4 +1,5 @@
 import Testing
+import Toml
 @testable import ChordCore
 
 /// chord 0.8.0+: `[[remap]]` is a 1-to-1 `modifiers + key → action-keys`
@@ -8,7 +9,7 @@ import Testing
 @Suite struct RemapTableTests {
 
     @Test func inlineTableParsesAsTableValue() throws {
-        let v = try TOML.parse(
+        let v = try Toml.parse(
             """
             [[remap]]
             map = { b = "left", f = "right" }
@@ -23,7 +24,7 @@ import Testing
     @Test func inlineTableHandlesQuotedKeys() throws {
         // Inline-table keys may be quoted — needed when the key is
         // a dotted bundle ID (used by per-app #12).
-        let v = try TOML.parse(
+        let v = try Toml.parse(
             """
             [[remap]]
             map = { "b" = "left", 'f' = "right" }

@@ -124,7 +124,7 @@ import Testing
         #expect(res.config.actionAliases == ["good": "echo yes"])
         #expect(
             res.warnings.contains {
-                $0.kind == .actionAliasNonString && $0.message.contains("'bad'")
+                $0.kind == .actionAliasNonString && $0.bindingName == "bad"
             })
     }
 }

@@ -4,6 +4,7 @@
 // + its `hasOnUpAction` helper. Members of `enum Config`.
 
 import Foundation
+import Toml
 
 extension Config {
     /// Internal so the extension files (Config+Sequence.swift,
@@ -11,7 +12,7 @@ extension Config {
     /// rows and route them through the same validation as user-authored
     /// rows.
     static func makeBinding(
-        from row: [String: TOML.Value], spans: RowSpans, index: Int,
+        from row: [String: Toml.Value], spans: RowSpans, index: Int,
         isFallback: Bool,
         actionAliases: [String: String],
         inputAliases: [String: Modifiers],
@@ -233,56 +234,12 @@ extension Config {
             return nil
         }
 
-        var apps: [String]?
-        if let arr = row["apps"]?.asArray {
-            let strs = arr.compactMap(\.asString)
-            apps = strs.isEmpty || strs == ["*"] ? nil : strs
-        }
-
-        // chord 0.9.0+ input-source filter — same glob semantics as
-        // `apps` (allow / `!`-prefix deny / `["*"]` → nil). String
-        // form is sugar for a one-element list.
-        // t-0055: present-but-wrong-type. Accepts an array or a bare
-        // string (sugar for a one-element list); anything else was
-        // silently skipped. The read below is unchanged.
-        warnFieldType(
-            row, key: "input-source", accept: ["array", "string"],
-            label: "\(section) '\(name)': input-source",
-            spans: spans, bindingName: name,
-            warnings: &warnings)
-        warnArrayElementTypes(
-            row, key: "input-source",
-            label: "\(section) '\(name)': input-source",
-            spans: spans, bindingName: name,
-            warnings: &warnings)
-        var inputSource: [String]?
-        if let arr = row["input-source"]?.asArray {
-            let strs = arr.compactMap(\.asString)
-            inputSource = strs.isEmpty || strs == ["*"] ? nil : strs
-        } else if let s = row["input-source"]?.asString {
-            inputSource = [s]
-        }
-
-        // chord 0.9.0+ repeat strategy: how the binding reacts to
-        // macOS autorepeat events. Default `.fireEach` preserves
-        // pre-0.9.0 behaviour (every repeat invokes the action).
-        var repeatStrategy: RepeatStrategy = .fireEach
-        if let raw = row["repeat"]?.asString {
-            if let parsed = RepeatStrategy(rawValue: raw) {
-                repeatStrategy = parsed
-            } else {
-                let span = spans.value("repeat")
-                warnings.append(
-                    ConfigWarning(
-                        kind: .other,
-                        message:
-                            "\(section) '\(name)'\(sourceTag(span)): "
-                            + "repeat: unknown value '\(raw)' — "
-                            + "expected fire-each / ignore / passthrough",
-                        source: span, bindingName: name))
-                return nil
-            }
-        }
+        // A row the expansions made is decoded like one the user wrote. What is wrong
+        // with these keys is in sill's report of the file.
+        var keys = RowKeys()
+        _ = ChordConfigSchema.Table(fields: ChordConfigSchema.scopeFields).decode(row, into: &keys)
+        // Without it the key would repeat when the user asked for something else.
+        if row["repeat"] != nil && keys.repeatStrategy == nil { return nil }
 
         // chord 0.9.0+ passthrough: fire action AND let the original
         // event reach the OS. Restricted to `action-shell` only —
@@ -291,16 +248,7 @@ extension Config {
         // fire either (we never register pendingUps), so reject that
         // combination explicitly. `noop` + passthrough is also
         // nonsense (the whole point of noop is to consume).
-        var passthrough = false
-        warnFieldType(
-            row, key: "passthrough", accept: ["boolean"],
-            label: "\(section) '\(name)': passthrough",
-            spans: spans, bindingName: name,
-            warnings: &warnings)
-        if let raw = row["passthrough"]?.asBool {
-            passthrough = raw
-        }
-        if passthrough {
+        if keys.passthrough {
             let span = spans.key("passthrough")
             if !extraDownActions.isEmpty {
                 warnings.append(
@@ -363,40 +311,38 @@ extension Config {
 
         return Binding(
             name: name, trigger: parsed.trigger,
-            modifiers: parsed.modifiers, apps: apps,
+            modifiers: parsed.modifiers, apps: globs(keys.apps),
             action: parsedAction.action,
             extraDownActions: extraDownActions,
             condition: condition.value,
             onUpAction: onUpResult?.action,
             holdWhile: holdWhile.value,
             holdWhileTimeoutMs: holdWhileTimeout.value,
-            passthrough: passthrough,
-            repeatStrategy: repeatStrategy,
+            passthrough: keys.passthrough,
+            repeatStrategy: keys.repeatStrategy ?? .fireEach,
             actionKeysDelayMs: actionKeysDelay.value,
-            inputSource: inputSource,
+            inputSource: globs(keys.inputSource),
             inputRaw: inputRaw,
             actionRaw: parsedAction.raw,
             aliasName: parsedAction.aliasName,
             sourceSpan: spans.header)
     }
 
+    /// A list that lets everything through is no filter.
+    private static func globs(_ patterns: [String]?) -> [String]? {
+        patterns == [] || patterns == ["*"] ? nil : patterns
+    }
+
     /// The first `action-*-on-up` key present in `row`, or `nil` when
     /// none is. Lets `makeBinding` decide whether to even invoke the
     /// parser (keeps the absent-on-up case zero-cost) AND attribute
     /// the hold-var conflict warning to the offending key.
-    private static func firstOnUpActionKey(row: [String: TOML.Value]) -> String? {
-        // chord 0.9.0+: the to-on-up forms are listed so parseAction can
-        // emit the "not allowed on -on-up paths" rejection instead of
-        // silently dropping the field on the floor.
-        let onUpKeys = [
-            "action-shell-on-up",
-            "action-keys-on-up",
-            "action-noop-on-up",
-            "action-set-var-on-up",
-            "action-toggle-var-on-up",
-            "action-hold-var-on-up",
-            "action-drag-scroll-on-up"
-        ]
-        return onUpKeys.first { row[$0] != nil }
+    private static func firstOnUpActionKey(row: [String: Toml.Value]) -> String? {
+        // The forms no action has are listed too, so parseAction can refuse them
+        // instead of dropping the field on the floor. A value alone is no action: sill
+        // reports it, and the binding keeps its press.
+        return ChordConfigSchema.onUpKeys.first {
+            row[$0] != nil && $0 != "action-set-value-on-up"
+        }
     }
 }

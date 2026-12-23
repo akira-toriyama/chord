@@ -1,0 +1,751 @@
+dropped: 0
+@focus = open -a Safari
+@say = say {{1}}
+$Duo = cmd + opt
+$ULTRA = rctrl + ralt + rshift
+▿ ChordCore.ChordConfig
+  ▿ options: ChordCore.ChordConfig.Options
+    - passthroughUnmatched: false
+    ▿ excludeApps: 2 elements
+      - "com.apple.dt.Xcode"
+      - "com.example.*"
+    - fnAutoArrows: false
+  ▿ bindings: 20 elements
+    ▿ ChordCore.Binding
+      - name: "git [enter]"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 5
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.setVariable
+        ▿ setVariable: (2 elements)
+          - name: "_seq_git"
+          - value: 1
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      ▿ holdWhileTimeoutMs: Optional(600)
+        - some: 600
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - g"
+      ▿ actionRaw: Optional("_seq_git")
+        - some: "_seq_git"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 143, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 143
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "status"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 1
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.shell
+        - shell: "git status"
+      - extraDownActions: 0 elements
+      ▿ condition: Optional(ChordCore.Condition.variable(name: "_seq_git", equals: 1))
+        ▿ some: ChordCore.Condition.variable
+          ▿ variable: (2 elements)
+            - name: "_seq_git"
+            - equals: 1
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - s"
+      ▿ actionRaw: Optional("git status")
+        - some: "git status"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 148, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 148
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "git.2"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 2
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 1
+          - .1: 2
+      - extraDownActions: 0 elements
+      ▿ condition: Optional(ChordCore.Condition.variable(name: "_seq_git", equals: 1))
+        ▿ some: ChordCore.Condition.variable
+          ▿ variable: (2 elements)
+            - name: "_seq_git"
+            - equals: 1
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - d"
+      ▿ actionRaw: Optional("cmd - d")
+        - some: "cmd - d"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 153, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 153
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "shell and keys"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 8
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 5376
+      ▿ apps: Optional(["com.apple.*", "!com.apple.Terminal"])
+        ▿ some: 2 elements
+          - "com.apple.*"
+          - "!com.apple.Terminal"
+      ▿ inputSource: Optional(["com.apple.keylayout.ABC"])
+        ▿ some: 1 element
+          - "com.apple.keylayout.ABC"
+      ▿ action: ChordCore.Action.shell
+        - shell: "open -a Safari"
+      ▿ extraDownActions: 2 elements
+        ▿ ChordCore.Action.keys
+          ▿ keys: (2 elements)
+            ▿ .0: ChordCore.Modifiers
+              - rawValue: 1
+            - .1: 0
+        ▿ ChordCore.Action.keys
+          ▿ keys: (2 elements)
+            ▿ .0: ChordCore.Modifiers
+              - rawValue: 1
+            - .1: 8
+      ▿ condition: Optional(ChordCore.Condition.variable(name: "wm", equals: 2))
+        ▿ some: ChordCore.Condition.variable
+          ▿ variable: (2 elements)
+            - name: "wm"
+            - equals: 2
+      ▿ onUpAction: Optional(ChordCore.Action.shell("true"))
+        ▿ some: ChordCore.Action.shell
+          - shell: "true"
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.ignore
+      ▿ actionKeysDelayMs: Optional(20)
+        - some: 20
+      - inputRaw: "$ULTRA - c"
+      ▿ actionRaw: Optional("@focus")
+        - some: "@focus"
+      ▿ aliasName: Optional("focus")
+        - some: "focus"
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 24, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 24
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "passthrough"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 105
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      ▿ inputSource: Optional(["com.apple.keylayout.US"])
+        ▿ some: 1 element
+          - "com.apple.keylayout.US"
+      ▿ action: ChordCore.Action.shell
+        - shell: "echo hi"
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: true
+      - repeatStrategy: ChordCore.RepeatStrategy.passthrough
+      - actionKeysDelayMs: nil
+      - inputRaw: "f13"
+      ▿ actionRaw: Optional("echo hi")
+        - some: "echo hi"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 37, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 37
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "leader"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 40
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.setVariable
+        ▿ setVariable: (2 elements)
+          - name: "wm"
+          - value: 2
+      - extraDownActions: 0 elements
+      - condition: nil
+      ▿ onUpAction: Optional(ChordCore.Action.setVariable(name: "up", value: 3))
+        ▿ some: ChordCore.Action.setVariable
+          ▿ setVariable: (2 elements)
+            - name: "up"
+            - value: 3
+      - holdWhile: nil
+      ▿ holdWhileTimeoutMs: Optional(800)
+        - some: 800
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - k"
+      ▿ actionRaw: Optional("wm")
+        - some: "wm"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 45, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 45
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "held"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 37
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.setVariable
+        ▿ setVariable: (2 elements)
+          - name: "layer"
+          - value: 1
+      - extraDownActions: 0 elements
+      - condition: nil
+      ▿ onUpAction: Optional(ChordCore.Action.keys(ChordCore.Modifiers(rawValue: 0), 53))
+        ▿ some: ChordCore.Action.keys
+          ▿ keys: (2 elements)
+            ▿ .0: ChordCore.Modifiers
+              - rawValue: 0
+            - .1: 53
+      ▿ holdWhile: Optional(ChordCore.Modifiers(rawValue: 3))
+        ▿ some: ChordCore.Modifiers
+          - rawValue: 3
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - l"
+      ▿ actionRaw: Optional("layer")
+        - some: "layer"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 54, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 54
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "toggle"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 107
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.toggleVariable
+        ▿ toggleVariable: (1 element)
+          - name: "wm"
+      - extraDownActions: 0 elements
+      ▿ condition: Optional(ChordCore.Condition.conjunction([ChordCore.Condition.variable(name: "layer", equals: 1), ChordCore.Condition.variable(name: "wm", equals: 0)]))
+        ▿ some: ChordCore.Condition.conjunction
+          ▿ conjunction: 2 elements
+            ▿ ChordCore.Condition.variable
+              ▿ variable: (2 elements)
+                - name: "layer"
+                - equals: 1
+            ▿ ChordCore.Condition.variable
+              ▿ variable: (2 elements)
+                - name: "wm"
+                - equals: 0
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "f14"
+      ▿ actionRaw: Optional("wm")
+        - some: "wm"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 61, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 61
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "momentary"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 113
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.setVariable
+        ▿ setVariable: (2 elements)
+          - name: "layer"
+          - value: 1
+      - extraDownActions: 0 elements
+      - condition: nil
+      ▿ onUpAction: Optional(ChordCore.Action.setVariable(name: "layer", value: 0))
+        ▿ some: ChordCore.Action.setVariable
+          ▿ setVariable: (2 elements)
+            - name: "layer"
+            - value: 0
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "f15"
+      ▿ actionRaw: Optional("layer")
+        - some: "layer"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 67, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 67
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "scroll"
+      ▿ trigger: ChordCore.Trigger.mouseButton
+        - mouseButton: ChordCore.MouseButton.side1
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.dragScroll
+        ▿ dragScroll: ChordCore.DragScrollSpec
+          - speed: 0.5
+          - axis: ChordCore.DragScrollAxis.vertical
+          - invert: true
+          - maxMs: 5000
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "mouse.side1"
+      ▿ actionRaw: Optional("action-drag-scroll")
+        - some: "action-drag-scroll"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 73, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 73
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "native"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 106
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 4
+          - .1: 125
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "f16"
+      ▿ actionRaw: Optional("action-mission-control:show-app-windows")
+        - some: "action-mission-control:show-app-windows"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 82, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 82
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "binding-9"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 64
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 9
+          - .1: 21
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "f17"
+      ▿ actionRaw: Optional("action-screenshot:selection")
+        - some: "action-screenshot:selection"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 87, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 87
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "binding-10"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 79
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 1
+          - .1: 49
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "f18"
+      ▿ actionRaw: Optional("action-spotlight:true")
+        - some: "action-spotlight:true"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 91, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 91
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "binding-11"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 80
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      - action: ChordCore.Action.noop
+      - extraDownActions: 0 elements
+      - condition: nil
+      ▿ onUpAction: Optional(ChordCore.Action.noop)
+        - some: ChordCore.Action.noop
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "f19"
+      - actionRaw: nil
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 96, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 96
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "vendor key"
+      ▿ trigger: ChordCore.Trigger.vkey
+        - vkey: 1
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 1
+          - .1: 46
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "MIC"
+      ▿ actionRaw: Optional("cmd - m")
+        - some: "cmd - m"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 101, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 101
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "tab-left — com.google.Chrome"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 123
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 3
+      ▿ apps: Optional(["com.google.Chrome"])
+        ▿ some: 1 element
+          - "com.google.Chrome"
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 12
+          - .1: 48
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "$Duo - left"
+      ▿ actionRaw: Optional("ctrl + shift - tab")
+        - some: "ctrl + shift - tab"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 111, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 111
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "tab-left — com.microsoft.VSCode"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 126
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 3
+      ▿ apps: Optional(["com.microsoft.VSCode"])
+        ▿ some: 1 element
+          - "com.microsoft.VSCode"
+      ▿ inputSource: Optional(["com.apple.keylayout.ABC"])
+        ▿ some: 1 element
+          - "com.apple.keylayout.ABC"
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 9
+          - .1: 33
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.ignore
+      - actionKeysDelayMs: nil
+      - inputRaw: "$Duo - up"
+      ▿ actionRaw: Optional("cmd + shift - [")
+        - some: "cmd + shift - ["
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 115, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 115
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "gated — com.apple.Safari"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 90
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 0
+      ▿ apps: Optional(["com.apple.Safari"])
+        ▿ some: 1 element
+          - "com.apple.Safari"
+      - inputSource: nil
+      ▿ action: ChordCore.Action.shell
+        - shell: "true"
+      - extraDownActions: 0 elements
+      ▿ condition: Optional(ChordCore.Condition.variable(name: "wm", equals: 2))
+        ▿ some: ChordCore.Condition.variable
+          ▿ variable: (2 elements)
+            - name: "wm"
+            - equals: 2
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "f20"
+      ▿ actionRaw: Optional("true")
+        - some: "true"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 129, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 129
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "arrows.h"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 4
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 5
+      ▿ apps: Optional(["com.apple.Terminal"])
+        ▿ some: 1 element
+          - "com.apple.Terminal"
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 0
+          - .1: 123
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd + ctrl - h"
+      ▿ actionRaw: Optional("left")
+        - some: "left"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 157, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 157
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "arrows.l"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 37
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 5
+      ▿ apps: Optional(["com.apple.Terminal"])
+        ▿ some: 1 element
+          - "com.apple.Terminal"
+      - inputSource: nil
+      ▿ action: ChordCore.Action.keys
+        ▿ keys: (2 elements)
+          ▿ .0: ChordCore.Modifiers
+            - rawValue: 0
+          - .1: 124
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd + ctrl - l"
+      ▿ actionRaw: Optional("right")
+        - some: "right"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 157, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 157
+          ▿ column: Optional(1)
+            - some: 1
+  ▿ fallbacks: 3 elements
+    ▿ ChordCore.Binding
+      - name: "catch-all"
+      - trigger: ChordCore.Trigger.anyKey
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 5376
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.shell
+        - shell: "afplay beep.wav"
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "$ULTRA - *"
+      ▿ actionRaw: Optional("afplay beep.wav")
+        - some: "afplay beep.wav"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 133, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 133
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "several — cmd - f1"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 122
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      - action: ChordCore.Action.noop
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - f1"
+      - actionRaw: nil
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 138, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 138
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "several — cmd - f2"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 120
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      - action: ChordCore.Action.noop
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - f2"
+      - actionRaw: nil
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 138, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 138
+          ▿ column: Optional(1)
+            - some: 1
+  - actionAliases: 0 key/value pairs
+  - inputAliases: 0 key/value pairs
+  ▿ battery: Optional(ChordCore.ChordConfig.Battery(threshold: 15, actionShell: "say low"))
+    ▿ some: ChordCore.ChordConfig.Battery
+      - threshold: 15
+      - actionShell: "say low"

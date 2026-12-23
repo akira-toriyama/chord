@@ -1,0 +1,151 @@
+dropped: 16
+3:1 unknown-key stray (config.toml:3:1): unknown key 'stray'
+5:1 unknown-key optionss (config.toml:5:1): unknown table 'optionss'
+8:1 unknown-key empty-table (config.toml:8:1): unknown table 'empty-table'
+11:1 unknown-option-key options.passthroughUnmatched (config.toml:11:1): unknown key 'passthroughUnmatched'
+13:1 battery-invalid battery (config.toml:13:1): required key 'threshold' is missing
+14:1 unknown-key battery.threshhold (config.toml:14:1): unknown key 'threshhold'
+17:1 unknown-key bindigs (config.toml:17:1): unknown table 'bindigs'
+25:1 unknown-key <typo> bindings[0].passthrouh (config.toml:25:1): unknown key 'passthrouh'
+27:1 missing-input <no input> [[bindings]] 'no input' (config.toml:27:1): missing 'input'
+31:1 missing-action <no action> [[bindings]] 'no action' (config.toml:31:1): no action-* key provided
+35:1 missing-action <typo and no action> [[bindings]] 'typo and no action' (config.toml:35:1): no action-* key provided
+38:1 unknown-key <typo and no action> bindings[3].actoin-shell (config.toml:38:1): unknown key 'actoin-shell'
+40:1 action-set-parse-error <orphan value> bindings[4] (config.toml:40:1): 'action-set-value' requires 'action-set-var'
+50:1 condition-parse-error <orphan gate value> [[bindings]] 'orphan gate value' (config.toml:50:1): when-var-value present without when-var
+57:1 condition-parse-error <two gates> [[bindings]] 'two gates' (config.toml:57:1): when-var / when-var-value and when-vars are mutually exclusive — pick one
+64:1 hold-while-parse-error <two lifetimes> [[bindings]] 'two lifetimes' (config.toml:64:1): hold-while and hold-while-timeout are mutually exclusive — pick one
+69:1 action-set-parse-error <two owners> [[bindings]] 'two owners' (config.toml:69:1): action-toggle-var is mutually exclusive with action-set-var / action-set-value / action-hold-var
+76:1 action-set-parse-error <toggle on up> [[bindings]] 'toggle on up' (config.toml:76:1) (on-up): action-toggle-var-on-up is not allowed on -on-up paths
+82:1 drag-scroll-parse-error <orphan speed> [[bindings]] 'orphan speed' (config.toml:82:1): action-drag-scroll-speed present without action-drag-scroll
+88:1 per-app-parse-error <apps twice> [[bindings]] 'apps twice' (config.toml:88:1): 'apps' and 'per-app' are mutually exclusive — per-app entries provide their own bundle id
+98:1 per-app-parse-error <no bundle id> [[bindings.per-app]] for 'no bundle id' (config.toml:98:1): missing or empty 'bundle-id'
+100:1 unknown-key <no bundle id> bindings[12].per-app[0].appz (config.toml:100:1): unknown key 'appz'
+104:1 missing-input <both> [[fallbacks]] 'both' (config.toml:104:1): 'input' and 'inputs' are mutually exclusive — pick one
+108:1 missing-input <neither> [[fallbacks]] 'neither' (config.toml:108:1): missing 'input'
+112:1 sequence-parse-error <childless> [[sequence]] 'childless' (config.toml:112:1): no [[sequence.bindings]] children declared
+117:1 sequence-parse-error <nested> [[sequence]] 'nested' (config.toml:117:1): nested [[sequence.sequence]] is not supported
+137:1 unknown-key <child typo> sequence[2].bindings[0].wat (config.toml:137:1): unknown key 'wat'
+139:1 remap-parse-error <no map> [[remap]] 'no map' (config.toml:139:1): missing 'map' (inline table of key → action-keys)
+142:1 unknown-key <no map> remap[0].huh (config.toml:142:1): unknown key 'huh'
+▿ ChordCore.ChordConfig
+  ▿ options: ChordCore.ChordConfig.Options
+    - passthroughUnmatched: true
+    - excludeApps: 0 elements
+    - fnAutoArrows: true
+  ▿ bindings: 4 elements
+    ▿ ChordCore.Binding
+      - name: "child typo [enter]"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 12
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.setVariable
+        ▿ setVariable: (2 elements)
+          - name: "_seq_child typo"
+          - value: 1
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      ▿ holdWhileTimeoutMs: Optional(600)
+        - some: 600
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - q"
+      ▿ actionRaw: Optional("_seq_child typo")
+        - some: "_seq_child typo"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 129, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 129
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "child typo.1"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 0
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      - action: ChordCore.Action.noop
+      - extraDownActions: 0 elements
+      ▿ condition: Optional(ChordCore.Condition.variable(name: "_seq_child typo", equals: 1))
+        ▿ some: ChordCore.Condition.variable
+          ▿ variable: (2 elements)
+            - name: "_seq_child typo"
+            - equals: 1
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - a"
+      - actionRaw: nil
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 134, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 134
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "typo"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 0
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      - action: ChordCore.Action.noop
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - a"
+      - actionRaw: nil
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 21, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 21
+          ▿ column: Optional(1)
+            - some: 1
+    ▿ ChordCore.Binding
+      - name: "orphan value"
+      ▿ trigger: ChordCore.Trigger.key
+        - key: 2
+      ▿ modifiers: ChordCore.Modifiers
+        - rawValue: 1
+      - apps: nil
+      - inputSource: nil
+      ▿ action: ChordCore.Action.shell
+        - shell: "true"
+      - extraDownActions: 0 elements
+      - condition: nil
+      - onUpAction: nil
+      - holdWhile: nil
+      - holdWhileTimeoutMs: nil
+      - passthrough: false
+      - repeatStrategy: ChordCore.RepeatStrategy.fireEach
+      - actionKeysDelayMs: nil
+      - inputRaw: "cmd - d"
+      ▿ actionRaw: Optional("true")
+        - some: "true"
+      - aliasName: nil
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 40, column: Optional(1)))
+        ▿ some: Toml.Toml.SourceSpan
+          - line: 40
+          ▿ column: Optional(1)
+            - some: 1
+  - fallbacks: 0 elements
+  - actionAliases: 0 key/value pairs
+  - inputAliases: 0 key/value pairs
+  - battery: nil

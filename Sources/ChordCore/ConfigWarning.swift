@@ -1,4 +1,5 @@
 import Foundation
+import Toml
 
 /// Structured representation of a single config-parse warning.
 ///
@@ -110,17 +111,11 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
         /// look like "the option doesn't work". --strict turns it
         /// into a hard exit 1.
         case unknownOptionKey = "unknown-option-key"
-        /// #52-bounded: a `[[bindings]]` / `[[fallbacks]]` / `[[sequence]]`
-        /// / `[[remap]]` row (or a nested `per-app` / `sequence.bindings`
-        /// row) contains a key the descriptor doesn't recognise (a typo:
-        /// `actoin-shell`, `passthrouh`) — OR a top-level SECTION header is
-        /// itself mistyped (`[[bindigs]]`, `[optoins]`), so the rows it
-        /// "contains" load into a section nothing reads. Either way the key
-        /// / section is silently ignored at runtime, so without this warning
-        /// the typo would look like it just "didn't take". --strict turns it
-        /// into exit 1. The known inventory (section names + each section's
-        /// keys) is the same `ChordConfigSchema` descriptor that drives
-        /// `--emit-schema`, so the two can't drift.
+        /// A key or a table that config.toml does not have: a typo
+        /// (`actoin-shell`, `[[bindigs]]`), with everything under a
+        /// misspelled header lost with it. Known is what
+        /// `ChordConfigSchema` declares, which is also what
+        /// `--emit-schema` prints.
         case unknownKey = "unknown-key"
         /// Two or more user-named `[[bindings]]` rows share the same
         /// `name`. Both still load (chord doesn't enforce unique
@@ -129,16 +124,10 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
         /// `binding-N` names (from rows without a user-supplied
         /// `name`) are exempt.
         case duplicateBindingName = "duplicate-binding-name"
-        /// An optional `[options]` or `[[bindings]]` field is *present
-        /// but of the wrong TOML type* (e.g. `passthrough = "true"`
-        /// — a string where a boolean is expected, or `input-source
-        /// = 3`). The loader reads these through `?.asBool` /
-        /// `?.asArray`, which return `nil` on a type miss, so the value
-        /// would otherwise be silently skipped and the default left in
-        /// place — looking exactly like "the option had no effect". The
-        /// field-level miss fires once; an array field with non-string
-        /// elements (silently dropped by `compactMap`) fires once too.
-        /// --strict turns it into a hard exit 1.
+        /// A key that is there with a value of another TOML type (e.g.
+        /// `passthrough = "true"`, or `input-source = 3`). The value is not
+        /// used, so without the warning it looks exactly like "the option
+        /// had no effect". In a list, each such element is reported.
         case fieldTypeMismatch = "field-type-mismatch"
         /// Reserved for future surface-area expansion (e.g.
         /// `[include]` cycles). Kept as a catch-all so a downstream
@@ -148,7 +137,7 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
 
     public let kind: Kind
     public let message: String
-    public let source: TOML.SourceSpan?
+    public let source: Toml.SourceSpan?
     public let bindingName: String?
 
     /// Line-only view of `source` — the v3 wire field
@@ -157,7 +146,7 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
 
     public init(
         kind: Kind, message: String,
-        source: TOML.SourceSpan? = nil,
+        source: Toml.SourceSpan? = nil,
         bindingName: String? = nil
     ) {
         self.kind = kind

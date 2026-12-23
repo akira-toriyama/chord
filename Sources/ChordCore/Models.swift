@@ -1,4 +1,5 @@
 import Foundation
+import Toml
 
 /// The domain model. Pure value types, intentionally free of any
 /// AppKit / CoreGraphics / IOKit dependency — Core stays portable
@@ -380,7 +381,7 @@ public struct Binding: Hashable, Sendable {
     /// `[[fallbacks]]` header in the source config, when the TOML
     /// parser tracked it. `nil` if unavailable. (Per-FIELD locations
     /// exist only transiently, on the warnings.)
-    public var sourceSpan: TOML.SourceSpan?
+    public var sourceSpan: Toml.SourceSpan?
 
     /// Line-only view of `sourceSpan` — the v3 wire field
     /// (`source_line`) and text renderers read this.
@@ -401,7 +402,7 @@ public struct Binding: Hashable, Sendable {
         inputRaw: String = "",
         actionRaw: String? = nil,
         aliasName: String? = nil,
-        sourceSpan: TOML.SourceSpan? = nil
+        sourceSpan: Toml.SourceSpan? = nil
     ) {
         self.name = name
         self.trigger = trigger

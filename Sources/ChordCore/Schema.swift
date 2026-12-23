@@ -1,4 +1,5 @@
 import Foundation
+import Toml
 
 /// Wire format for `chord config --show --json` / `chord config --validate --json`,
 /// versioned `chord.bindings.v4` (v3 through 0.10.x, v1 through
@@ -549,8 +550,8 @@ public enum BindingsSchema {
         try JSONEncoder.chordWire().encode(document)
     }
 
-    /// TOML.SourceSpan → wire form.
-    private static func wireSpan(_ s: TOML.SourceSpan?) -> WireSourceSpan? {
+    /// Toml.SourceSpan → wire form.
+    private static func wireSpan(_ s: Toml.SourceSpan?) -> WireSourceSpan? {
         s.map { WireSourceSpan(line: $0.line, column: $0.column) }
     }
 

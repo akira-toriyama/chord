@@ -105,19 +105,17 @@ import Testing
             let r = try Config.parse("[battery]\nthreshold = \(bad)\naction-shell = \"x\"\n")
             #expect(r.config.battery == nil, "threshold = \(bad)")
             #expect(kinds(r) == [.batteryInvalid], "threshold = \(bad)")
-            #expect(r.warnings[0].message.contains("outside 1–100"))
-            #expect(r.warnings[0].message.contains("config.toml:2"))
+            #expect(
+                r.warnings[0].message.hasPrefix("battery.threshold (config.toml:2:13): must be "))
         }
     }
 
-    /// A wrong TOML type is the existing `field-type-mismatch` (the loader
-    /// reads via `asInt` / `asString`), not a second battery kind.
+    /// A wrong TOML type is `field-type-mismatch`, as in every other table.
     @Test func wrongTypesDisableTheWatch() throws {
         let string = try Config.parse("[battery]\nthreshold = \"10\"\naction-shell = \"x\"\n")
         #expect(string.config.battery == nil)
         #expect(kinds(string) == [.fieldTypeMismatch])
-        #expect(string.warnings[0].message.contains("expected integer, got string"))
-        #expect(string.warnings[0].message.contains("battery watch disabled"))
+        #expect(string.warnings[0].message.contains("expected integer"))
 
         let float = try Config.parse("[battery]\nthreshold = 10.5\naction-shell = \"x\"\n")
         #expect(float.config.battery == nil)
@@ -126,14 +124,14 @@ import Testing
         let command = try Config.parse("[battery]\nthreshold = 10\naction-shell = 7\n")
         #expect(command.config.battery == nil)
         #expect(kinds(command) == [.fieldTypeMismatch])
-        #expect(command.warnings[0].message.contains("expected string, got integer"))
+        #expect(command.warnings[0].message.contains("expected string"))
     }
 
     @Test func missingOrEmptyActionDisablesTheWatch() throws {
         let missing = try Config.parse("[battery]\nthreshold = 10\n")
         #expect(missing.config.battery == nil)
         #expect(kinds(missing) == [.batteryInvalid])
-        #expect(missing.warnings[0].message.contains("'action-shell' is required"))
+        #expect(missing.warnings[0].message.contains("'action-shell' is missing"))
 
         let empty = try Config.parse("[battery]\nthreshold = 10\naction-shell = \"  \"\n")
         #expect(empty.config.battery == nil)
@@ -146,25 +144,21 @@ import Testing
         #expect(kinds(newline) == [.batteryInvalid])
     }
 
-    /// `[[battery]]` and `battery = 5` name a known section in the wrong
-    /// shape; the structural check passes them, so the parser says why the
-    /// watch never runs.
+    /// `[[battery]]` and `battery = 5` name a known table in the wrong shape.
     @Test func wrongTableShapeIsReported() throws {
         let aot = try Config.parse("[[battery]]\nthreshold = 10\naction-shell = \"x\"\n")
         #expect(aot.config.battery == nil)
         #expect(kinds(aot) == [.batteryInvalid])
-        #expect(aot.warnings[0].message.contains("got array-of-tables"))
+        #expect(aot.warnings[0].message.contains("expected table"))
         #expect(aot.warnings[0].message.contains("config.toml:1"))
 
         let scalar = try Config.parse("battery = 5\n")
         #expect(scalar.config.battery == nil)
         #expect(kinds(scalar) == [.batteryInvalid])
-        #expect(scalar.warnings[0].message.contains("got integer"))
+        #expect(scalar.warnings[0].message.contains("expected table"))
     }
 
-    /// A bare `[battery]` header has no entries, so the TOML tree drops
-    /// the table — the span index still has the header, and both missing
-    /// keys are reported rather than the header being a silent no-op.
+    /// A `[battery]` header without a key lacks both of them.
     @Test func everyDefectIsReported() throws {
         let r = try Config.parse("[battery]\n")
         #expect(r.config.battery == nil)
@@ -184,9 +178,9 @@ import Testing
             """)
         #expect(r.config.battery?.threshold == 10)
         #expect(kinds(r) == [.unknownKey])
-        #expect(r.warnings[0].message.contains("[battery] 'threshhold'"))
-        #expect(r.warnings[0].message.contains("config.toml:2"))
-        #expect(r.warnings[0].message.contains("known: action-shell, threshold"))
+        #expect(
+            r.warnings[0].message
+                == "battery.threshhold (config.toml:2:1): unknown key 'threshhold'")
     }
 
     /// Bindings are untouched by a broken `[battery]`: nothing is dropped,

@@ -1,0 +1,161 @@
+# Every table and every key config.toml takes, with values chord accepts.
+
+[options]
+passthrough-unmatched = false
+exclude-apps = ["com.apple.dt.Xcode", "com.example.*"]
+fn-auto-arrows = false
+
+[action-aliases]
+focus = "open -a Safari"
+say = "say {{1}}"
+
+[input-aliases]
+ULTRA = "rctrl + ralt + rshift"
+Duo = "cmd + opt"
+
+[v-key-aliases]
+MIC = 1
+Lamp = 255
+
+[battery]
+threshold = 15
+action-shell = "@say(low)"
+
+[[bindings]]
+name = "shell and keys"
+input = "$ULTRA - c"
+action-shell = "@focus"
+action-keys = ["cmd - a", "cmd - c"]
+action-keys-delay-ms = 20
+action-shell-on-up = "true"
+apps = ["com.apple.*", "!com.apple.Terminal"]
+input-source = ["com.apple.keylayout.ABC"]
+repeat = "ignore"
+when-var = "wm"
+when-var-value = 2
+
+[[bindings]]
+name = "passthrough"
+input = "f13"
+action-shell = "echo hi"
+passthrough = true
+input-source = "com.apple.keylayout.US"
+repeat = "passthrough"
+
+[[bindings]]
+name = "leader"
+input = "cmd - k"
+action-set-var = "wm"
+action-set-value = 2
+hold-while-timeout = 800
+action-set-var-on-up = "up"
+action-set-value-on-up = 3
+
+[[bindings]]
+name = "held"
+input = "cmd - l"
+action-set-var = "layer"
+hold-while = "cmd + opt"
+action-keys-on-up = "esc"
+
+[[bindings]]
+name = "toggle"
+input = "f14"
+action-toggle-var = "wm"
+when-vars = { layer = 1, wm = 0 }
+
+[[bindings]]
+name = "momentary"
+input = "f15"
+action-hold-var = "layer"
+apps = ["*"]
+
+[[bindings]]
+name = "scroll"
+input = "mouse.side1"
+action-drag-scroll = true
+action-drag-scroll-speed = 0.5
+action-drag-scroll-axis = "vertical"
+action-drag-scroll-invert = true
+action-drag-scroll-max-ms = 5000
+
+[[bindings]]
+name = "native"
+input = "f16"
+action-mission-control = "show-app-windows"
+
+[[bindings]]
+input = "f17"
+action-screenshot = "selection"
+
+[[bindings]]
+input = "f18"
+action-spotlight = true
+repeat = "fire-each"
+
+[[bindings]]
+input = "f19"
+action-noop = true
+action-noop-on-up = true
+
+[[bindings]]
+name = "vendor key"
+input = "MIC"
+action-keys = "cmd - m"
+
+# The base row names no action: each app brings its own.
+[[bindings]]
+name = "tab-left"
+input = "$Duo - left"
+
+[[bindings.per-app]]
+bundle-id = "com.google.Chrome"
+action-keys = "ctrl + shift - tab"
+
+[[bindings.per-app]]
+bundle-id = "com.microsoft.VSCode"
+input = "$Duo - up"
+action-keys = "cmd + shift - ["
+input-source = "com.apple.keylayout.ABC"
+repeat = "ignore"
+
+# A per-app row changes only the value of the gate above it.
+[[bindings]]
+name = "gated"
+input = "f20"
+action-shell = "true"
+when-var = "wm"
+
+[[bindings.per-app]]
+bundle-id = "com.apple.Safari"
+when-var-value = 2
+
+[[fallbacks]]
+name = "catch-all"
+input = "$ULTRA - *"
+action-shell = "afplay beep.wav"
+
+[[fallbacks]]
+name = "several"
+inputs = ["cmd - f1", "cmd - f2"]
+action-noop = true
+
+[[sequence]]
+name = "git"
+prefix = "cmd - g"
+timeout-ms = 600
+
+[[sequence.bindings]]
+name = "status"
+input = "s"
+action-shell = "git status"
+
+[[sequence.bindings]]
+input = "d"
+action-keys = "cmd - d"
+
+[[remap]]
+name = "arrows"
+modifiers = "cmd + ctrl"
+map = { h = "left", l = "right" }
+apps = ["com.apple.Terminal"]

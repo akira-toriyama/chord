@@ -4,6 +4,7 @@
 // `enum Config`; `internal` where `makeBinding` calls across files.
 
 import Foundation
+import Toml
 
 extension Config {
     /// Pick the binding's [Action] from one of `action-shell` /
@@ -21,7 +22,7 @@ extension Config {
     ///   * `@name` references an alias not in `[actionAliases]`
     ///   * `action-keys` / `action-set-*` fails to parse
     static func parseAction(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String,
         name: String,
         spans: RowSpans,
@@ -370,7 +371,7 @@ extension Config {
         case invalid  // warning already appended
     }
     private static func parseNativeAction(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> ActionParseOutcome {
@@ -437,16 +438,6 @@ extension Config {
         return .absent
     }
 
-    /// The sibling keys that tune `action-drag-scroll`. Listed once so
-    /// the parser, the orphan check, and the mutual-exclusion message
-    /// cannot drift apart.
-    static let dragScrollTuningKeys = [
-        "action-drag-scroll-speed",
-        "action-drag-scroll-axis",
-        "action-drag-scroll-invert",
-        "action-drag-scroll-max-ms"
-    ]
-
     /// chord 3.0.0+ `action-drag-scroll = true` (+ its `-speed` /
     /// `-axis` / `-invert` / `-max-ms` siblings) → [Action.dragScroll].
     ///
@@ -460,7 +451,7 @@ extension Config {
     ///     that closes the mode
     ///   * out-of-domain tuning values
     private static func parseDragScrollAction(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String, name: String, spans: RowSpans,
         suffix: String, fieldLabel: String,
         warnings: inout [ConfigWarning]
@@ -492,12 +483,10 @@ extension Config {
         // One press, one owner — and the press is a SPAN, so the on-up
         // half counts too: `action-keys-on-up` would fire off the same
         // release edge that closes the mode. Both lists come from the
-        // schema descriptor so a newly-added action-* is covered without
+        // declaration so a newly-added action-* is covered without
         // touching this line.
         let clashes =
-            (ChordConfigSchema.actionUnionFields()
-            + ChordConfigSchema.onUpFields())
-            .map(\.key)
+            (ChordConfigSchema.actionKeys + ChordConfigSchema.onUpKeys)
             .filter { $0 != dragKey && row[$0] != nil }
         if let clash = clashes.sorted().first {
             return reject(
@@ -550,12 +539,14 @@ extension Config {
     /// `action-set-value`-without-`action-set-var` orphan check: a typo
     /// that silently does nothing is worse than a dropped binding.
     static func rejectOrphanDragScrollTuning(
-        row: [String: TOML.Value],
+        row: [String: Toml.Value],
         section: String, name: String, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> Bool {
         guard row["action-drag-scroll"] == nil else { return false }
-        guard let orphan = dragScrollTuningKeys.filter({ row[$0] != nil }).sorted().first
+        guard
+            let orphan = ChordConfigSchema.dragScrollTuningKeys.filter({ row[$0] != nil }).sorted()
+                .first
         else { return false }
         let span = spans.key(orphan)
         warnings.append(
@@ -572,7 +563,7 @@ extension Config {
     /// (Modifiers, keycode) pairs. Used by both primary and on-up
     /// action-keys paths.
     static func parseKeysListValue(
-        _ v: TOML.Value
+        _ v: Toml.Value
     ) throws -> [(Modifiers, UInt16)] {
         if let s = v.asString {
             return [try InputParser.parseKeyForOutput(s)]

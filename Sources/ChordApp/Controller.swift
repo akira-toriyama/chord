@@ -631,8 +631,7 @@ public final class Controller {
                 .filter { $0.kind == .undefinedActionAlias }
                 .count
             let hint =
-                (result.droppedBindings > 0 || result.warnings.count > 0)
-                ? " (run config --validate --strict for details)" : ""
+                result.hasDetails ? " (run config --validate --strict for details)" : ""
             log.line(
                 "config \(reason): \(matcher.bindings.count) bindings, "
                     + "\(matcher.fallbacks.count) fallbacks, "

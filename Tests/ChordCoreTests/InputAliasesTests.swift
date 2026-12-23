@@ -168,7 +168,7 @@ import Testing
             """)
         let w = res.warnings.first { $0.kind == .inputAliasShadowsModifier }
         #expect(w != nil)
-        #expect(w?.message.contains("'cmd'") == true)
+        #expect(w?.bindingName == "cmd")
         // The binding still loads (cmd is the built-in modifier).
         #expect(res.config.bindings.count == 1)
         let b = res.config.bindings[0]
@@ -289,5 +289,18 @@ import Testing
         #expect(f.modifiers.contains(.rctrl))
         #expect(f.modifiers.contains(.ropt))
         #expect(f.modifiers.contains(.rshift))
+    }
+
+    /// `$name` ignores case, so these are one alias, and which one wins must not
+    /// depend on the run.
+    @Test func namesThatDifferInCaseAreOneAlias() throws {
+        let res = try Config.parse(
+            """
+            [input-aliases]
+            duo = "cmd + opt"
+            Duo = "ctrl"
+            """)
+        #expect(res.config.inputAliases == ["Duo": "ctrl"])
+        #expect(res.warnings.map(\.bindingName) == ["duo"])
     }
 }

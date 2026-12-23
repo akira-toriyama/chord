@@ -1,4 +1,5 @@
 import Testing
+import Toml
 
 @testable import ChordCore
 
@@ -20,7 +21,7 @@ struct SpanAttributionTests {
             """)
         let w = try #require(r.warnings.first { $0.kind == .unknownInputToken })
         #expect(
-            w.source == TOML.SourceSpan(line: 3, column: 9),
+            w.source == Toml.SourceSpan(line: 3, column: 9),
             "want the input VALUE's position, not the header: \(String(describing: w.source))")
         #expect(w.message.contains("(config.toml:3:9)"), w.message.comment)
     }
@@ -35,7 +36,7 @@ struct SpanAttributionTests {
             actoin-shell = "echo hi"
             """)
         let w = try #require(r.warnings.first { $0.kind == .unknownKey })
-        #expect(w.source == TOML.SourceSpan(line: 5, column: 1))
+        #expect(w.source == Toml.SourceSpan(line: 5, column: 1))
         #expect(w.message.contains("(config.toml:5:1)"), w.message.comment)
     }
 
@@ -124,7 +125,7 @@ struct SpanAttributionTests {
             action-noop = true
             """)
         let b = try #require(r.config.bindings.first)
-        #expect(b.sourceSpan == TOML.SourceSpan(line: 1, column: 1))
+        #expect(b.sourceSpan == Toml.SourceSpan(line: 1, column: 1))
         #expect(b.sourceLine == 1)
     }
 }

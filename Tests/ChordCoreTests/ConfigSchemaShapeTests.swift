@@ -36,7 +36,7 @@ import Testing
         let item = try bindingItem(try emitted())
         let props = try #require(item["properties"] as? [String: Any])
         #expect(item["additionalProperties"] as? Bool == false)
-        for key in ChordConfigSchema.actionUnionFields().map(\.key) {
+        for key in ChordConfigSchema.actionKeys {
             #expect(props[key] != nil, "binding schema missing action key \(key)")
         }
         // on-up mirror + gate + lifecycle + scope present too.
@@ -61,22 +61,13 @@ import Testing
     @Test func actionUnionUsesAnyOfNotOneOf() throws {
         let item = try bindingItem(try emitted())
         let allOf = try #require(item["allOf"] as? [[String: Any]])
-        let actionKeys = Set(ChordConfigSchema.actionUnionFields().map(\.key))
+        let actionKeys = Set(ChordConfigSchema.actionKeys)
         let anyOfClause = allOf.first { clause in
             guard let anyOf = clause["anyOf"] as? [[String: Any]] else { return false }
             let req = anyOf.compactMap { ($0["required"] as? [String])?.first }
-            return Set(req) == actionKeys
+            return Set(req) == actionKeys.union(["per-app"])
         }
         #expect(anyOfClause != nil, "action union should be an anyOf(≥1), not oneOf")
-    }
-
-    /// descriptor key sets are non-empty and unique per binding-like context.
-    @Test func bindingKeySetsAreSane() {
-        #expect(ChordConfigSchema.bindingShape().keySet.contains("input"))
-        #expect(ChordConfigSchema.fallbackShape().keySet.contains("inputs"))
-        #expect(ChordConfigSchema.sequenceShape().keySet.contains("prefix"))
-        #expect(ChordConfigSchema.remapShape().keySet.contains("map"))
-        #expect(!ChordConfigSchema.perAppShape().keySet.contains("per-app"))
     }
 
     /// #138-B: enum fields carry `x-taplo.docs.enumValues` index-aligned to
@@ -96,33 +87,37 @@ import Testing
         )
     }
 
-    /// #138-B: array-of-tables items carry `x-taplo.initKeys` (autocomplete
-    /// pre-fill) and binding-like items carry `x-chord-constraints` (runtime-only
-    /// rule hover). Both are additive vendor keys, so they must NOT enter the
-    /// parser keySet (#52) — verified by the byte-drift guard + this presence check.
+    /// Rows carry `x-taplo.initKeys` (the keys the editor fills in) and, where the
+    /// parsers know rules the schema cannot say, `x-constraints` (the rules in words).
     @Test func bindingCarriesInitKeysAndConstraints() throws {
         let item = try bindingItem(try emitted())
         let xtaplo = try #require(item["x-taplo"] as? [String: Any])
         #expect(xtaplo["initKeys"] as? [String] == ["input", "action-keys"])
-        let constraints = try #require(item["x-chord-constraints"] as? [String])
-        #expect(constraints.count == ChordConfigSchema.runtimeConstraints.count)
-        // keySet must be unaffected by presentation-only additions.
-        #expect(!ChordConfigSchema.bindingShape().keySet.contains("x-taplo"))
-        #expect(!ChordConfigSchema.bindingShape().keySet.contains("x-chord-constraints"))
+        let constraints = try #require(item["x-constraints"] as? [String])
+        #expect(constraints == ChordConfigSchema.runtimeConstraints.map(\.text))
     }
 
-    /// #52-bounded: `rejected` fields (action-toggle-var-on-up /
-    /// action-hold-var-on-up) live in the keySet (so the parser's
-    /// unknown-key check recognises them and doesn't mis-report a typo),
-    /// but are OMITTED from the emitted schema (so additionalProperties:false
-    /// keeps rejecting them — and the committed schema stays byte-identical).
-    @Test func rejectedKeysAreInKeySetButNotInSchema() throws {
-        let keySet = ChordConfigSchema.bindingShape().keySet
-        #expect(keySet.contains("action-toggle-var-on-up"))
-        #expect(keySet.contains("action-hold-var-on-up"))
+    /// An `-on-up` form that no action has is refused with a reason, so it is known to
+    /// the parsers and absent from the schema.
+    @Test func refusedKeysAreNotInTheSchema() throws {
         let props = try #require(
             try bindingItem(try emitted())["properties"] as? [String: Any])
-        #expect(props["action-toggle-var-on-up"] == nil, "rejected key must not be schema-valid")
-        #expect(props["action-hold-var-on-up"] == nil, "rejected key must not be schema-valid")
+        for key in [
+            "action-toggle-var-on-up", "action-hold-var-on-up", "action-drag-scroll-on-up"
+        ] {
+            #expect(ChordConfigSchema.onUpKeys.contains(key))
+            #expect(!ChordConfigSchema.perAppOverrides.contains(key))
+            #expect(props[key] == nil, "\(key)")
+        }
+    }
+
+    /// Whatever a per-app entry may hold replaces the same key of the row above it.
+    @Test func everyPerAppKeyOverridesTheRow() throws {
+        let binding = try #require(
+            try bindingItem(try emitted())["properties"] as? [String: Any])
+        let perApp = try #require(
+            (binding["per-app"] as? [String: Any])?["items"] as? [String: Any])
+        let keys = try #require(perApp["properties"] as? [String: Any]).keys
+        #expect(Set(ChordConfigSchema.perAppOverrides) == Set(keys).subtracting(["bundle-id"]))
     }
 }
