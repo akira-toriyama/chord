@@ -16,7 +16,7 @@ import Testing
     /// decision), or a non-binding/table-level concern.
     static let notSurfaced: Set<ConfigWarning.Kind> = [
         .configNotFound,  // file-level, not a binding rule
-        .missingInput,  // schema: `required: ["input"]`
+        .missingInput,  // schema: `input`, or `per-app` / `inputs` where the row may have one
         .missingAction,  // schema: action-* `anyOf`
         .unknownInputToken,  // leaf-DSL parse (daemon authority)
         .actionKeysParseError,  // leaf-DSL parse
