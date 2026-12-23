@@ -537,10 +537,10 @@ Settings で許可し直すか、許可が残るように永続の証明書（`s
   残るようにする。[package.sh](package.sh) は `Chord.app` を組み立て、その identity で署名する（`--dev` →
   `Chord-dev.app` / `com.chord.chord.dev` で、TCC の衝突なしに Homebrew の install と共存する）。wand /
   facet と同じ型。
-- **`setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、`akira-toriyama/.github` の
-  `fleet/setup-signing-cert.sh` を変える。key の partition list を広げる理由、password を端末で尋ねる理由、
-  `/usr/bin/openssl` を使う理由は、その script のコメントにある。identity の名前は [app.vars](app.vars) の
-  `SIGNING_CN` に書く。
+- **`package.sh` と `setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、
+  `akira-toriyama/.github` の `fleet/` にある同じ名前の file を変える。どうしてその形なのかは、script のコメントに
+  ある。chord の値は [app.vars](app.vars) に書く: bundle の名前は `APP`、icon は `ICON`、identity の名前は
+  `SIGNING_CN`。
 - **`LSUIElement = true`** — Dock の icon なし、menubar の item なし。daemon は意図して見えないように
   している。
 

@@ -6,9 +6,8 @@ import Foundation
 /// version). `scripts/check-version-sync.sh` runs in CI to assert the
 /// two stay aligned — drift between the CLI's `--version` output and
 /// the bundled app's `CFBundleShortVersionString` has happened before
-/// and is hard to spot in review. The dev bundle has no separate
-/// plist: `package.sh --dev` DERIVES its version from `Info.plist`
-/// (appending `-dev`), so only `Info.plist` needs guarding.
+/// and is hard to spot in review. `package.sh` stamps a bundle with
+/// the release tag or `git describe`, not with either of these.
 ///
 /// Consumers:
 ///   • `chord --version` (`Sources/ChordApp/Main.swift`)
