@@ -4,8 +4,6 @@
 #
 # Why this exists: `chord --version` reporting an old number while the app
 # bundle is on a newer release is exactly the kind of bug nobody notices.
-# The dev bundle's version is DERIVED from Info.plist at package time
-# (package.sh --dev appends `-dev`), so only Info.plist needs guarding here.
 #
 # Source of truth: Sources/ChordCore/Version.swift `ChordVersion.current`.
 
