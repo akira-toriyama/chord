@@ -9,7 +9,7 @@ name: Release
 # supplies only chord's name + install prose. chord was the git-cliff canary
 # and is the first repo flipped to glyph (t-jhmn Phase 6, ratified Q16 —
 # direct flip, no shadow run). The git-cliff era config (cliff.toml) is gone;
-# the classification table lives inside the glyph binary (`glyph rules`).
+# the patterns that classify a commit live in this repo's glyph.toml.
 on:
   push:
     branches: [main]
