@@ -530,13 +530,12 @@ Settings で許可し直すか、許可が残るように永続の証明書（`s
   持ち込まない。どのみち ad-hoc に落ちていたうえ、それが静かで紛らわしかっただけである。今の formula は
   意図して `codesign --force --sign -` をし、永続の identity への差し替えには `chord daemon --resign` を
   使うようユーザーに案内する。
-- **`chord daemon --resign` がまとめて行う**のは、codesign + service の再起動で、CLI の 1 手で済む。検出の
-  順: `/opt/homebrew/Cellar/chord/*/Chord.app` → `/Applications/Chord.app` → `~/Applications/Chord.app`。
-  Cellar の entry が複数あれば、版の最も高いものを選ぶ（`sorted(by: >)`）。`brew services` が失敗したら
-  `launchctl kickstart` に落ちる。再起動の段が失敗しても、署名のし直しは exit 0 で成功する。肝心な操作は
-  署名のし直しだから。
-- **app をまたぐ型**: wand / facet も同じ brew の sandbox の落とし穴に当たる。変更を運ぶときは、同じ
-  `daemon --resign` の形をそれらの repo に当てる。
+- **`chord daemon --resign` は sill の `DaemonLink.resign` が行う。** app を探す順、identity の照合、再起動の
+  しかた、exit code は、sill の
+  [docs/daemon-link.md](https://github.com/akira-toriyama/sill/blob/main/docs/daemon-link.md#signing-the-installed-app)
+  にある。chord が渡すのは bundle と identity の名前、`scripts/install-launchagent.sh` が入れる LaunchAgent の
+  label だけ（[Sources/ChordApp/Main.swift](Sources/ChordApp/Main.swift) の `resign`）。動きを変えるときは sill を
+  変える。facet と wand も同じものを使う。
 
 ### Bundle と署名
 
