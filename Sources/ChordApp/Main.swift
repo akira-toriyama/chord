@@ -224,9 +224,12 @@ enum ChordApp {
         .code(runWatch())
     }
 
+    /// The identity is `SIGNING_CN` in app.vars, and the other agent is the
+    /// one that scripts/install-launchagent.sh installs.
     @MainActor
     private static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        .code(runResign())
+        link.resign(
+            bundle: "Chord.app", identity: "chord-dev", otherAgents: ["com.chord.chord"])
     }
 
     // MARK: - query domain (read-only, over the AF_UNIX query socket)

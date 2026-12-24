@@ -61,7 +61,8 @@ let package = Package(
         //   LogKit        the process logger (`/tmp/chord.log`, CHORD_DEBUG).
         //   FileWatch     the config auto-reload watcher.
         //   DaemonKit     the daemon's link to its CLI (`ChordApp.link`): the lock, the
-        //                 control post, the status file (docs/daemon-link.md).
+        //                 control post, the status file, `daemon --resign`
+        //                 (docs/daemon-link.md).
         .package(url: "https://github.com/akira-toriyama/sill.git",
                  .upToNextMinor(from: "13.3.0")),
     ],
