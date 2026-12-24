@@ -63,7 +63,7 @@ let package = Package(
         //   DaemonKit     the daemon's link to its CLI (`ChordApp.link`): the lock, the
         //                 control post, the status file (docs/daemon-link.md).
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.0.0")),
+                 .upToNextMinor(from: "13.3.0")),
     ],
     targets: [
         .target(
