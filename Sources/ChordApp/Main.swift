@@ -29,7 +29,7 @@ enum ChordApp {
     /// means (`--limit`), and each handler. Adding a flag means adding it
     /// here — never an `if argv.contains(...)` in `main`.
     static let grammar = CLIKit.Grammar(
-        tool: "chord", version: ChordVersion.current,
+        tool: "chord", version: version,
         summary: "global keyboard + mouse hotkey daemon for macOS",
         bare: "run the daemon",
         domains: [
@@ -124,6 +124,16 @@ enum ChordApp {
               \(ChordConfig.path)
               See https://github.com/akira-toriyama/chord
             """)
+
+    /// The version that package.sh and the Homebrew formula stamp into
+    /// Chord.app and link into the binary. Started through Homebrew's
+    /// `bin/chord` symlink, chord does not find Chord.app, and `Bundle.main`
+    /// reads the plist in the binary. A plain `swift build` links no plist, so
+    /// its binary says it is a development build instead of a stale number.
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "(development build)"
+    }
 
     // MARK: - config domain (standalone — no daemon contact)
 

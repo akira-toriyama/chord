@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-warning-kind-sync.sh — assert ConfigWarning.Kind raw values stay in
 # sync across the 3 places that must never drift. Run in CI (build.yml) BEFORE
-# the expensive build; sibling of check-version-sync.sh.
+# the expensive build.
 #
 # Why this exists: canon makes renaming a ConfigWarning.Kind raw value (or any
 # dropped.kind schema enum value) a schema MAJOR bump — the value is part of

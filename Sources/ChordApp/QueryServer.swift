@@ -147,7 +147,7 @@ extension Controller {
                     // Cheap (in-process cached TCC) and intentionally live —
                     // the grant can change at runtime, so we don't snapshot it.
                     axGranted: Permissions.isAccessibilityTrusted(),
-                    version: ChordVersion.current,
+                    version: ChordApp.version,
                     uptimeS: uptime,
                     configLoadedAt: meta.configLoadedAt.map(QuerySchema.iso),
                     inputMonitoringGranted: Permissions.isInputMonitoringTrusted(),
