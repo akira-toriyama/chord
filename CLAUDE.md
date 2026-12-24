@@ -647,10 +647,9 @@ Settings で許可し直すか、許可が残るように永続の証明書（`s
 
 ## 慣習
 
-- **commit メッセージ**: gitmoji が主導する — `<:gitmoji:>[(<scope>)][!] <subject>`。先頭の `:code:` が
-  type である（Conventional の `<type>` の語は退役した。古い `<type>(scope):` の token は lint が受け付けて
-  無視するので、古い履歴も通る）。機械の正本は `glyph rules`。手元の hook を clone ごとに 1 回入れる:
-  `glyph hook install`。
+- **commit メッセージ**: 文法の正本は、この repo の [glyph.toml](glyph.toml)。文章の規則は、fleet の
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。shortcode は
+  `glyph emoji` の一覧から選ぶ。手元の hook を clone ごとに 1 回入れる: `glyph hook install`。
 - **README は英語だけ**（[README.md](README.md)）。fleet の
   [doc-consistency-policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
   に従う。ユーザーに見える振る舞いが変わったら更新する。
@@ -811,13 +810,10 @@ chord の API / architecture の決定のもとになった外部の資料。小
   （TOML 1.0 の全体）が行う。新しい `.toml` の書き方の上限は、swift-toml-edit の対応で決まる。
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
   *(reviewed 2026-07-20)* — **退役した祖先** で、由来のためだけに残している。その
-  `<type>(<scope>)<!>: <subject>` の文法は、もう書くものではない: 今は先頭の `:code:` が type である（「慣習」を
-  参照）。glyph の lint は古い `<type>(scope):` の token を受け付けて無視するので、古い履歴は通り続ける — これは
-  過去への寛容であって、2 つ目の合法な形ではない。
+  `<type>(<scope>)<!>: <subject>` の形は、`glyph lint` が違反として止める（今の文法は「慣習」を参照）。
 - [Gitmoji](https://gitmoji.dev/)
-  *(reviewed 2026-07-20)* — 先頭の `:code:` を取り出す語彙。どの code が何を意味し、どの bump を運ぶかは
-  `glyph rules`（表は `--md`）にある — 機械の正本。ここに並べ直さず、code を退役した `feat` / `fix` の語に
-  対応させ直さない。文章の規則は、account 全体の
+  *(reviewed 2026-07-20)* — 先頭の `:code:` の語彙の由来。どの変更にどの code を書くかは `glyph emoji` の一覧に
+  あり、ここに並べ直さない。版の上げ幅は code ではなく sigil が決める。文章の規則は、account 全体の
   [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md) にあり、CI が
   `commit-lint.yml` でそれを守らせる。
 

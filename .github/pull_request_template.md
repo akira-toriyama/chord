@@ -1,8 +1,7 @@
 <!--
-Title: gitmoji-driven — <:gitmoji:>[(<scope>)][!] <subject>, where the leading
-:code: IS the type (see https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md,
-machine source of truth `glyph rules`):
-  :sparkles:(core) add hyper modifier sugar
+Title: a commit subject. The grammar is this repository's glyph.toml, and the
+wording rules are in https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md:
+  :sparkles:(core)^ add hyper modifier sugar
 
 If this is a single-commit PR, squashing into main will use the
 commit message as the PR title — keep them in sync.
