@@ -851,8 +851,8 @@ chord の API / architecture の決定のもとになった外部の資料。小
 
 - [Homebrew](https://brew.sh/ja/)
   *(reviewed 2026-05-24)* — chord の配布の経路（`brew install akira-toriyama/tap/chord`）。formula の正本は
-  [packaging/homebrew/chord.rb](packaging/homebrew/chord.rb) で、release を公開するたびに
-  `.github/workflows/update-tap.yml` が tap に写す。
+  [packaging/homebrew/chord.rb](packaging/homebrew/chord.rb) で、tap の `Formula/chord.rb` はその写し。release の
+  手順の正本は、hub の [docs/app-release.md](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md)。
 
 ## 共用 library（atelier）
 
