@@ -64,7 +64,7 @@ let package = Package(
         //                 control post, the status file, `daemon --resign`
         //                 (docs/daemon-link.md).
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.3.0")),
+                 .upToNextMinor(from: "13.4.0")),
     ],
     targets: [
         .target(
