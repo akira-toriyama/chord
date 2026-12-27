@@ -21,7 +21,8 @@ import Testing
         #expect(m.count == 1)
         #expect(
             m[0].message
-                == "options.passthrough-unmatched (config.toml:2:25): expected boolean")
+                == "options.passthrough-unmatched (config.toml:2:25): expected boolean, so the default is used"
+        )
     }
 
     @Test func optionsFnAutoArrowsWrongType() throws {
@@ -34,7 +35,10 @@ import Testing
         #expect(r.config.options.fnAutoArrows == true)
         let m = mismatches(r)
         #expect(m.count == 1)
-        #expect(m[0].message == "options.fn-auto-arrows (config.toml:2:18): expected boolean")
+        #expect(
+            m[0].message
+                == "options.fn-auto-arrows (config.toml:2:18): expected boolean, so the default is used"
+        )
     }
 
     @Test func optionsExcludeAppsNonArray() throws {
@@ -47,7 +51,9 @@ import Testing
         let m = mismatches(r)
         #expect(m.count == 1)
         #expect(
-            m[0].message == "options.exclude-apps (config.toml:2:16): expected array of strings")
+            m[0].message
+                == "options.exclude-apps (config.toml:2:16): expected array of strings, so the default is used"
+        )
     }
 
     @Test func optionsExcludeAppsNonStringElements() throws {
@@ -61,8 +67,8 @@ import Testing
         let m = mismatches(r)
         #expect(
             m.map(\.message) == [
-                "options.exclude-apps[1] (config.toml:2:16): expected string",
-                "options.exclude-apps[2] (config.toml:2:16): expected string"
+                "options.exclude-apps[1] (config.toml:2:16): expected string, so it is ignored",
+                "options.exclude-apps[2] (config.toml:2:16): expected string, so it is ignored"
             ])
     }
 
@@ -81,7 +87,9 @@ import Testing
         let m = mismatches(r)
         #expect(m.count == 1)
         #expect(
-            m[0].message == "bindings[0].passthrough (config.toml:5:15): expected boolean")
+            m[0].message
+                == "bindings[0].passthrough (config.toml:5:15): expected boolean, so the default is used"
+        )
         #expect(m[0].bindingName == "pt")
     }
 
@@ -100,7 +108,7 @@ import Testing
         #expect(m.count == 1)
         #expect(
             m[0].message
-                == "bindings[0].input-source (config.toml:5:16): expected string or array of strings"
+                == "bindings[0].input-source (config.toml:5:16): expected string or array of strings, so it is ignored"
         )
     }
 
@@ -118,7 +126,7 @@ import Testing
         let m = mismatches(r)
         #expect(
             m.map(\.message) == [
-                "bindings[0].input-source[1] (config.toml:5:16): expected string"
+                "bindings[0].input-source[1] (config.toml:5:16): expected string, so it is ignored"
             ])
     }
 

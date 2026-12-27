@@ -1,19 +1,19 @@
 dropped: 13
-4:25 field-type-mismatch options.passthrough-unmatched (config.toml:4:25): expected boolean
-5:16 field-type-mismatch options.exclude-apps[1] (config.toml:5:16): expected string
-5:16 field-type-mismatch options.exclude-apps[2] (config.toml:5:16): expected string
-6:18 field-type-mismatch options.fn-auto-arrows (config.toml:6:18): expected boolean
-9:10 action-alias-non-string <number> action-aliases.number (config.toml:9:10): expected string
-13:10 input-alias-non-string <number> input-aliases.number (config.toml:13:10): expected string
-16:8 v-key-alias-invalid <text> v-key-aliases.text (config.toml:16:8): expected integer
-19:13 field-type-mismatch battery.threshold (config.toml:19:13): expected integer
-20:16 field-type-mismatch battery.action-shell (config.toml:20:16): expected string
-26:8 field-type-mismatch <scope> bindings[0].apps (config.toml:26:8): expected array of strings
-27:16 field-type-mismatch <scope> bindings[0].input-source (config.toml:27:16): expected string or array of strings
-28:10 field-type-mismatch <scope> bindings[0].repeat (config.toml:28:10): expected string
-29:15 field-type-mismatch <scope> bindings[0].passthrough (config.toml:29:15): expected boolean
-35:8 field-type-mismatch <elements> bindings[1].apps[1] (config.toml:35:8): expected string
-36:16 field-type-mismatch <elements> bindings[1].input-source[1] (config.toml:36:16): expected string
+4:25 field-type-mismatch options.passthrough-unmatched (config.toml:4:25): expected boolean, so the default is used
+5:16 field-type-mismatch options.exclude-apps[1] (config.toml:5:16): expected string, so it is ignored
+5:16 field-type-mismatch options.exclude-apps[2] (config.toml:5:16): expected string, so it is ignored
+6:18 field-type-mismatch options.fn-auto-arrows (config.toml:6:18): expected boolean, so the default is used
+9:10 action-alias-non-string <number> action-aliases.number (config.toml:9:10): expected string, so it is ignored
+13:10 input-alias-non-string <number> input-aliases.number (config.toml:13:10): expected string, so it is ignored
+16:8 v-key-alias-invalid <text> v-key-aliases.text (config.toml:16:8): expected integer, so it is ignored
+19:13 field-type-mismatch battery.threshold (config.toml:19:13): expected integer, so it is ignored
+20:16 field-type-mismatch battery.action-shell (config.toml:20:16): expected string, so it is ignored
+26:8 field-type-mismatch <scope> bindings[0].apps (config.toml:26:8): expected array of strings, so it is ignored
+27:16 field-type-mismatch <scope> bindings[0].input-source (config.toml:27:16): expected string or array of strings, so it is ignored
+28:10 field-type-mismatch <scope> bindings[0].repeat (config.toml:28:10): expected string, so it is ignored
+29:15 field-type-mismatch <scope> bindings[0].passthrough (config.toml:29:15): expected boolean, so the default is used
+35:8 field-type-mismatch <elements> bindings[1].apps[1] (config.toml:35:8): expected string, so it is ignored
+36:16 field-type-mismatch <elements> bindings[1].input-source[1] (config.toml:36:16): expected string, so it is ignored
 42:12 field-type-mismatch <gate> bindings[2].when-var (config.toml:42:12): expected string
 49:18 condition-parse-error <gate value> [[bindings]] 'gate value' (config.toml:49:18): when-var-value must be an integer
 55:13 condition-parse-error <gate table> [[bindings]] 'gate table' (config.toml:55:13): when-vars must be an inline table { var = value, … }
