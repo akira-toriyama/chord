@@ -110,9 +110,7 @@ let package = Package(
             name: "ChordIntegrationTests",
             // ChordApp is included so CLIDispatchTests can
             // `@testable import ChordApp` and dispatch `ChordApp.grammar`
-            // through CLIKit without spawning a child process. The
-            // `@main enum ChordApp` shape was specifically chosen to keep
-            // @testable import working (Main.swift docstring).
+            // through CLIKit without spawning a child process.
             dependencies: [
                 "ChordCore", "ChordAdapterTest", "ChordApp",
                 .product(name: "CLIKit", package: "sill"),
