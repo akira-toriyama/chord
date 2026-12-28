@@ -41,11 +41,6 @@ swift test                   # tests
 commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'Testing'`
 で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
-`@main enum ChordApp` は [Sources/ChordApp/Main.swift](Sources/ChordApp/Main.swift) にある
-（`main.swift` の top-level code ではない）。test target の `@testable import` が動き続けるようにする
-ためで、CLIDispatchTests が Swift Testing で CLI を test できるのは、これに支えられている。
-**`main.swift` というファイルを再び作らない** — wand / facet / ws-tabs と同じ落とし穴。
-
 ## 正本の参照先
 
 下の層ごとの規則の前に見る、全体にまたがる文書が 2 つある:
