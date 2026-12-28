@@ -648,8 +648,8 @@ Settings で許可し直すか、許可が残るように永続の証明書（`s
   [doc-consistency-policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
   に従う。ユーザーに見える振る舞いが変わったら更新する。
 - source を編集したら、turn を終える前に **`swift build` が通ること**。
-- **明示の OK なしに push しない**。facet / wand から受け継いだ、品質優先の段階的な作業の進め方。手元の
-  commit は自由にしてよい。push / merge は maintainer の合図を待つ。
+- **push と merge**: 規則の正本は、[projects/CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md)
+  の「4. 終了」。
 
 ### config.toml の文法の追加
 
@@ -868,9 +868,8 @@ target の正確な配線は、[Package.swift](Package.swift) が事実である
 
 task の管理と、session をまたぐ進め方（進み具合の正本 = task の本文だけ、終わっていないことを暗黙のままにしない、
 中断のしかた）の正本は [projects/CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md) で、
-ここに写しは置かない。破壊的変更と品質優先の扱いも、既存の方針に従う: 破壊的変更 → §config.toml の文法の追加 と
-§CLI の option の追加（「破壊的変更はしてよい」）。品質優先 → §慣習（「品質優先の段階的な作業の進め方」、
-「明示の OK なしに push しない」）。
+ここに写しは置かない。破壊的変更の扱いは、§config.toml の文法の追加 と §CLI の option の追加（「破壊的変更は
+してよい」）に従う。
 
 ## ロードマップの board と task の管理
 
