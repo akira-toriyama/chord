@@ -1,6 +1,8 @@
 # Canary for akira-toriyama/.github t-1vq3. Never merged.
 name: stale refs canary
-on: pull_request
+on:
+  push:
+    branches: [wo/stale-refs-canary]
 permissions:
   contents: read
 env:
