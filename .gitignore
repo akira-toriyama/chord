@@ -4,7 +4,7 @@
 .build/
 .swiftpm/
 # Package.resolved IS tracked since chord gained its first external
-# dependency (sill's `Toml` module, atelier Phase 1.6) — pinning the
+# dependency (sill's `Toml` module) — pinning the
 # exact commit gives reproducible release/CI builds, matching the
 # family's other executables (perch / wand).
 

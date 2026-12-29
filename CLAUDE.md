@@ -844,14 +844,14 @@ chord の API / architecture の決定のもとになった外部の資料。小
   [packaging/homebrew/chord.rb](packaging/homebrew/chord.rb) で、tap の `Formula/chord.rb` はその写し。release の
   手順の正本は、hub の [docs/app-release.md](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md)。
 
-## 共用 library（atelier）
+## 共用 library
 
-chord は、swift の app の family の共用 library に乗る（計画:
-[atelier](https://github.com/akira-toriyama/atelier)）。共用 library が持つ責務は、
+chord は、swift の app の family の共用 library に乗る。共用 library が持つ責務は、
 **library の側で広げ、決して実装し直さない**（北極星: 「facet の theme を真似る」と二度と言わない）。module →
 target の正確な配線は、[Package.swift](Package.swift) が事実である。
 
-- **[sill](https://github.com/akira-toriyama/sill)** — 共用の theming / CLI の土台。設計 →
+- **[sill](https://github.com/akira-toriyama/sill)** — 共用の theming / CLI の土台。設計の正本は、sill の
+  [`README.md`](https://github.com/akira-toriyama/sill/blob/main/README.md) と
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。chord は headless なので
   theming は使わず、純粋な atom だけを使う: `CLIKit`（CLI の文法）、`ConfigSchema`（config.toml の宣言。読み込み、
   検査、editor 用の schema）、`Glob`（bundle id と input source の `*` / `?` の照合）、`LogKit`（process の

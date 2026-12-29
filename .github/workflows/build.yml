@@ -44,8 +44,8 @@ jobs:
 
       - name: smoke test (config --validate)
         run: |
-          # yabai-style CLI (atelier Phase 3 M4): validate moved under
-          # the `config` domain. `--version` stays a top-level carve-out.
+          # yabai-style CLI: validate is under the `config` domain.
+          # `--version` stays a top-level carve-out.
           ./.build/release/chord --version
           ./.build/release/chord config --validate || true
 
