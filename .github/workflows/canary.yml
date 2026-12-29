@@ -28,11 +28,11 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         side: [before, after]
     env:
       GIT_TRACE: /tmp/git-trace.log
+      GIT_TRACE_SETUP: /tmp/git-setup.log
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false}
@@ -56,44 +56,14 @@ jobs:
         if: always()
         run: |
           grep -hoE 'git (checkout|fetch|clone|maintenance|gc)[^|]*' /tmp/git-trace.log | sort | uniq -c | sort -rn | head -40
+          for d in .build "$RUNNER_TEMP/build-clt"; do echo "remote refs of $d sill: $(git -C "$d/checkouts/sill" for-each-ref --format='%(refname)' refs/remotes | tr '\n' ' ')"; done
+          grep -hoE 'setup: cwd: .*checkouts.*' /tmp/git-setup.log | sort | uniq -c
           find .build/checkouts "$RUNNER_TEMP/build-clt/checkouts" -path '*/dependabot/swift/gone' | sed 's/^/left: /'
           git -C .build/checkouts/sill log -1 --oneline || true
           git -C "$RUNNER_TEMP/build-clt/checkouts/sill" log -1 --oneline || true
           echo "outcome of the old action: ${{ steps.before.outcome }}"
       - if: matrix.side == 'before' && steps.before.outcome != 'failure'
         run: echo "::error::the old action was expected to fail"; exit 1
-  time:
-    needs: seed
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with: {persist-credentials: false}
-      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
-        with: {xcode-version: latest-stable}
-      - id: tc
-        run: echo "digest=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            .build
-            ~/Library/Caches/org.swift.swiftpm
-          key: ${{ runner.os }}-spm-chord-${{ steps.tc.outputs.digest }}-none
-          restore-keys: ${{ runner.os }}-spm-chord-${{ steps.tc.outputs.digest }}-
-          fail-on-cache-miss: true
-      - name: Time the same build after each way to clean the checkouts
-        run: |
-          set -euo pipefail
-          gtar --posix -cf "$RUNNER_TEMP/build.tar" .build
-          one() { # one <round> <how>
-            rm -rf .build; gtar -xf "$RUNNER_TEMP/build.tar"
-            case "$2" in
-              keep) ;;
-              refs) for d in .build/checkouts/*/.git; do git --git-dir="$d" for-each-ref --format='delete %(refname)' refs/remotes | git --git-dir="$d" update-ref --no-deref --stdin; done ;;
-              rm) rm -rf .build/checkouts ;;
-            esac
-            local t0=$SECONDS
-            swift build -c release > build.log 2>&1 || { tail -20 build.log; exit 1; }
-            echo "round $1 $2: $((SECONDS - t0)) s, $(grep -c 'Compiling' build.log || true) compile lines, modules: $(grep -oE 'Compiling [A-Za-z0-9_]+' build.log | sort -u | cut -d' ' -f2 | tr '\n' ' ')"
-          }
-          one 0 keep; one 1 keep; one 1 refs; one 1 rm; one 2 rm; one 2 keep; one 2 refs; one 3 refs; one 3 rm; one 3 keep
+      - name: End red, so that this job saves no cache and `after` starts from the seed's
+        if: matrix.side == 'before'
+        run: exit 1
