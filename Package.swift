@@ -51,7 +51,7 @@ let package = Package(
         // returns. sill requires it too, so its major moves together with sill's.
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
                  .upToNextMajor(from: "3.0.2")),
-        // sill — the shared swift-app-family library (atelier). chord draws nothing, so
+        // sill — the shared swift-app-family library. chord draws nothing, so
         // it takes only the parts without a theme:
         //   CLIKit        the command-line grammar behind `ChordApp.grammar`
         //                 (docs/clikit.md in sill).
