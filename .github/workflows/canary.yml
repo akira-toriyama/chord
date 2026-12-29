@@ -1,0 +1,98 @@
+# Canary for akira-toriyama/.github t-1vq3. Never merged.
+name: stale refs canary
+on: pull_request
+permissions:
+  contents: read
+env:
+  OTHER_SILL: 99b2d8a
+jobs:
+  seed:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - run: echo "// seed ${{ github.run_id }}-${{ github.run_attempt }}" >> Package.swift
+      - uses: akira-toriyama/.github/actions/swift-build@v2
+        with: {run-tests: "false"}
+      - name: Put a ref to a missing commit into every checkout
+        run: |
+          for d in .build/checkouts/*/.git "$RUNNER_TEMP"/build-clt/checkouts/*/.git; do
+            mkdir -p "$d/refs/remotes/origin/dependabot/swift"
+            echo 0123456789abcdef0123456789abcdef01234567 > "$d/refs/remotes/origin/dependabot/swift/gone"
+            echo "$d"
+          done
+  pin:
+    needs: seed
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [before, after]
+    env:
+      GIT_TRACE: /tmp/git-trace.log
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - name: Move sill to another commit
+        run: |
+          sha="$(git ls-remote https://github.com/akira-toriyama/sill 'refs/tags/v13.4.0^{}' | cut -f1)"
+          sha="$(gh api "repos/akira-toriyama/sill/commits/$OTHER_SILL" -q .sha)"
+          perl -0pi -e 's|(sill\.git",\s*)\.upToNextMinor\(from: "13\.4\.0"\)|$1.revision("'"$sha"'")|' Package.swift
+          echo "// pin ${{ matrix.side }} ${{ github.run_id }}-${{ github.run_attempt }}" >> Package.swift
+          git diff Package.swift
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: matrix.side == 'before'
+        id: before
+        continue-on-error: true
+        uses: akira-toriyama/.github/actions/swift-build@v2
+        with: {run-tests: "false"}
+      - if: matrix.side == 'after'
+        uses: akira-toriyama/.github/actions/swift-build@wo/swift-build-stale-refs
+        with: {run-tests: "false"}
+      - name: What SwiftPM ran
+        if: always()
+        run: |
+          grep -hoE 'git (checkout|fetch|clone|maintenance|gc)[^|]*' /tmp/git-trace.log | sort | uniq -c | sort -rn | head -40
+          git -C .build/checkouts/sill log -1 --oneline || true
+          git -C "$RUNNER_TEMP/build-clt/checkouts/sill" log -1 --oneline || true
+          echo "outcome of the old action: ${{ steps.before.outcome }}"
+      - if: matrix.side == 'before' && steps.before.outcome != 'failure'
+        run: echo "::error::the old action was expected to fail"; exit 1
+  time:
+    needs: seed
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with: {xcode-version: latest-stable}
+      - id: tc
+        run: echo "digest=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-spm-chord-${{ steps.tc.outputs.digest }}-none
+          restore-keys: ${{ runner.os }}-spm-chord-${{ steps.tc.outputs.digest }}-
+          fail-on-cache-miss: true
+      - name: Time the same build after each way to clean the checkouts
+        run: |
+          set -euo pipefail
+          tar -cf "$RUNNER_TEMP/build.tar" .build
+          one() { # one <round> <how>
+            rm -rf .build; tar -xf "$RUNNER_TEMP/build.tar"
+            case "$2" in
+              keep) ;;
+              refs) for d in .build/checkouts/*/.git; do git --git-dir="$d" for-each-ref --format='delete %(refname)' refs/remotes | git --git-dir="$d" update-ref --no-deref --stdin; done ;;
+              rm) rm -rf .build/checkouts ;;
+            esac
+            local t0=$SECONDS
+            swift build -c release > build.log 2>&1 || { tail -20 build.log; exit 1; }
+            echo "round $1 $2: $((SECONDS - t0)) s, $(grep -c 'Compiling' build.log || true) compile lines, modules: $(grep -oE 'Compiling [A-Za-z0-9_]+' build.log | sort -u | cut -d' ' -f2 | tr '\n' ' ')"
+          }
+          for r in 1 2; do one $r keep; one $r refs; one $r rm; done
