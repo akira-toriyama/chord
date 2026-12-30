@@ -168,6 +168,11 @@ import Testing
         #expect(string.warnings.first?.source?.line == 4)
     }
 
+    @Test func aTableIsReportedOnce() throws {
+        let r = try Config.parse("[[bindings]]\ninput = 'f13'\naction-noop = true\n[bindings.apps]")
+        #expect(r.warnings.map(\.kind) == [.fieldTypeMismatch])
+    }
+
     @Test(arguments: [("[]", ConfigWarning.Kind.emptyInputSource), ("3", .fieldTypeMismatch)])
     func aRowThatExpandsReportsItsInputSourceOnce(
         _ value: String, _ kind: ConfigWarning.Kind

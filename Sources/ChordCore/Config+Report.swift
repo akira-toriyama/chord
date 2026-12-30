@@ -24,7 +24,10 @@ extension Config {
         let kept = errors.filter { error in
             if case .unknownKey = error.rule { return true }
             if case .typeMismatch(let key, _) = error.rule, error.path.last == .key(key),
-                scopeKeys.contains(key), let span = error.span, refused.contains(span)
+                scopeKeys.contains(key),
+                // The parser has no place for a table but the header of its row.
+                [error.span, tree.headerSpans[error.path.dropLast()]]
+                    .contains(where: { $0.map(refused.contains) ?? false })
             {
                 return false
             }
