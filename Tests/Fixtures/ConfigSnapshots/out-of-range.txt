@@ -1,4 +1,4 @@
-dropped: 18
+dropped: 19
 7:7 input-alias-shadows-modifier <cmd> input-aliases.cmd (config.toml:7:7): the name is a built-in modifier, so the alias is not used
 8:9 input-alias-invalid-body <empty> input-aliases.empty (config.toml:8:9): '' is not accepted: it needs at least one modifier
 9:10 input-alias-invalid-body <nested> input-aliases.nested (config.toml:9:10): 'cmd + $ULTRA' is not accepted: undefined input-alias '$ultra' in "cmd + $ULTRA" — declare it in [input-aliases] or fix the typo
@@ -25,6 +25,7 @@ dropped: 18
 114:14 sequence-parse-error <never> [[sequence]] 'never' (config.toml:114:14): timeout-ms must be > 0 (got 0)
 122:13 remap-parse-error <bare> [[remap]] 'bare' (config.toml:122:13): missing 'modifiers' (bare-key remap is not allowed)
 128:7 remap-parse-error <empty map> [[remap]] 'empty map' (config.toml:128:7): map must contain at least one entry
+134:8 empty-apps <no app> [[bindings]] 'no app' (config.toml:134:8): 'apps' names no app, so the row is dropped — leave 'apps' out to match every app
 @one = say {{1}}
 $fine = cmd + opt
 ▿ ChordCore.ChordConfig
@@ -83,9 +84,9 @@ $fine = cmd + opt
       - inputRaw: "cmd - z"
       - actionRaw: nil
       - aliasName: nil
-      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 130, column: Optional(1)))
+      ▿ sourceSpan: Optional(Toml.Toml.SourceSpan(line: 136, column: Optional(1)))
         ▿ some: Toml.Toml.SourceSpan
-          - line: 130
+          - line: 136
           ▿ column: Optional(1)
             - some: 1
   - fallbacks: 0 elements

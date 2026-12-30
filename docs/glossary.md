@@ -238,8 +238,8 @@ major bump = v4).
 | `hold-while` | keep the var only while modifiers are held | mutually exclusive with `hold-while-timeout` |
 | `hold-while-timeout` | clear the var after N ms of inactivity | mutually exclusive with `hold-while` |
 | `action-*-on-up` | action fired on the paired key-up | `action-keys-on-up` etc. |
-| `apps` | bundle-id glob array | `["*"]` is treated as nil; `"!com.example"` excludes |
-| `input-source` | macOS keyboard input-source id glob array (chord 0.9.0+) | same semantics as `apps`; a lone string sugars to a 1-element array |
+| `apps` | bundle-id glob array | `["*"]` is treated as nil; `"!com.example"` excludes; `[]` drops the row (`empty-apps`) |
+| `input-source` | macOS keyboard input-source id glob array (chord 0.9.0+) | same glob semantics as `apps`; a lone string sugars to a 1-element array; `[]` is treated as nil |
 | `passthrough` | `true` also lets the original event through to the OS (chord 0.9.0+) | allowed only with `action-shell` / `action-set-var` / `action-toggle-var`; mutually exclusive with `action-keys` / `on-up` / `noop` |
 | `repeat` | typematic autorepeat strategy (chord 0.9.0+) | `"fire-each"` (default) / `"ignore"` (fire once) / `"passthrough"` (fire, then let repeats through) |
 
@@ -335,6 +335,7 @@ strict-side: `"lcmd"`, `"rcmd"`, `"lopt"`, `"ropt"`, `"lctrl"`, `"rctrl"`, `"lsh
 | `"sequence-parse-error"` | an invalid `[[sequence]]` line, or a regular binding colliding with a sequence prefix (chord 0.7.0+) |
 | `"remap-parse-error"` | an invalid `[[remap]]` line (missing modifiers, non-inline-table map, non-string values, …) (chord 0.8.0+) |
 | `"per-app-parse-error"` | an invalid `[[bindings.per-app]]` line (missing bundle-id, mutual-exclusion violation with `apps`) (chord 0.8.0+) |
+| `"empty-apps"` | a row's `apps` is a list that names no app: `[]`, or one with no string in it. The row is dropped; leave `apps` out to match every app (chord 7.0.0+) |
 | `"action-alias-call-error"` | `@name(args)` with missing arguments / unparsable args (chord 0.9.0+) |
 | `"unknown-option-key"` | an unrecognized key inside `[options]` (typo detection; chord 0.9.0+) |
 | `"unknown-key"` | a key or a table that config.toml does not have, at any depth: a typo like `actoin-shell`, **or a misspelled header (`[[bindigs]]` / `[optoins]`)**, which loses everything under it. The runtime ignores it; `--strict` exits 1. Known is what `ChordConfigSchema` declares, which is also what `--emit-schema` prints |

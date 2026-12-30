@@ -240,6 +240,11 @@ extension Config {
         _ = ChordConfigSchema.Table(fields: ChordConfigSchema.scopeFields).decode(row, into: &keys)
         // Without it the key would repeat when the user asked for something else.
         if row["repeat"] != nil && keys.repeatStrategy == nil { return nil }
+        if rejectEmptyApps(
+            row["apps"], section: section, name: name, spans: spans, warnings: &warnings)
+        {
+            return nil
+        }
 
         // chord 0.9.0+ passthrough: fire action AND let the original
         // event reach the OS. Restricted to `action-shell` only —
@@ -321,7 +326,7 @@ extension Config {
             passthrough: keys.passthrough,
             repeatStrategy: keys.repeatStrategy ?? .fireEach,
             actionKeysDelayMs: actionKeysDelay.value,
-            inputSource: globs(keys.inputSource),
+            inputSource: keys.inputSource.isEmpty ? nil : globs(keys.inputSource),
             inputRaw: inputRaw,
             actionRaw: parsedAction.raw,
             aliasName: parsedAction.aliasName,
@@ -330,7 +335,28 @@ extension Config {
 
     /// A list that lets everything through is no filter.
     private static func globs(_ patterns: [String]?) -> [String]? {
-        patterns == [] || patterns == ["*"] ? nil : patterns
+        patterns == ["*"] ? nil : patterns
+    }
+
+    /// Whether `apps` is a list without a single app in it, which is reported. The
+    /// caller drops the row: without the key it would fire in every app.
+    static func rejectEmptyApps(
+        _ apps: Toml.Value?, section: String, name: String, spans: RowSpans,
+        warnings: inout [ConfigWarning]
+    ) -> Bool {
+        guard let list = apps?.asArray, list.allSatisfy({ $0.asString == nil }) else {
+            return false
+        }
+        let span = spans.value("apps")
+        warnings.append(
+            ConfigWarning(
+                kind: .emptyApps,
+                message:
+                    "\(section) '\(name)'\(sourceTag(span)): "
+                    + "'apps' names no app, so the row is dropped — "
+                    + "leave 'apps' out to match every app",
+                source: span, bindingName: name))
+        return true
     }
 
     /// The first `action-*-on-up` key present in `row`, or `nil` when
