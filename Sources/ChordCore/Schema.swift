@@ -33,9 +33,10 @@ import Toml
 ///   {"ctrl": "right"}`), not as a flat array mixing `ctrl` and
 ///   `rctrl`. canon's Q1-2: consuming-side code stays clean
 ///   when "logical modifier" and "physical side" are orthogonal.
-/// * **`apps` absent vs `apps: []`** — absent means "any app" (the
-///   user didn't write `apps`); `[]` means "explicitly empty list".
-///   The TOML parser folds `["*"]` to nil (→ omitted by encoder).
+/// * **`apps` is absent or holds at least one pattern** — absent means
+///   "any app": the user didn't write `apps`, or wrote `["*"]`, which
+///   the loader folds to nil (→ omitted by encoder). It is never `[]`:
+///   the loader drops a row whose `apps` names no app (`empty-apps`).
 /// * **Nil-Optional fields are OMITTED** from the JSON output, not
 ///   emitted as explicit `null`. This is JSONEncoder's default
 ///   behaviour. The schema's required[] lists reflect this — a

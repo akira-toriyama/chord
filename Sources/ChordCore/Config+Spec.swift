@@ -524,6 +524,10 @@ public enum ChordConfigSchema {
             "[input-aliases] names must not shadow built-in modifier tokens (cmd / ctrl / shift / opt / fn and L/R variants)."
         ),
         RuntimeConstraint(
+            [.emptyApps],
+            "`apps` must name at least one app; `apps = []` drops the binding. Leave `apps` out to match every app."
+        ),
+        RuntimeConstraint(
             [.duplicateBindingName],
             "Each user-set `name` must be unique across [[bindings]] (auto `binding-N` names are exempt)."
         ),

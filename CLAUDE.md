@@ -138,11 +138,11 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 - **`modifier_sides` は論理的な modifier ごとであり、平らではない**。理由: canon Q1-2 — 利用者のコードを
   きれいに保つ（「ctrl が押されているか」の確認が、`ctrl|lctrl|rctrl` の OR ではなく、欄 1 つの参照で済む）。
   平らにしない。
-- **`apps: null` と `apps: []` の意味の違い**。`null` = ユーザーが `apps` を書かなかった（すべての app に
-  一致する）。`["*"]` は loader が `null` に畳む。`apps: []`（空の配列）は `Matcher.appsAllow` まで落ち、
-  そこは allowlist も除外も無いと `false` を返す。つまり、その binding はどの app でも決して発火しない。
-  これはほぼ確実にユーザーの間違いで、binding を 0 にする便利な書き方ではない。設定として扱わず、指摘する
-  （TODO: 警告の kind）。
+- **`apps` を書かないことと `apps = []` は、意味が違う**。書かなければ、すべての app に一致する。`["*"]` も
+  同じで、loader が `nil` に畳む。`apps = []` と、文字列が 1 つも無い配列（`[1]`）は、app を 1 つも挙げて
+  いない。ほぼ確実にユーザーの間違いなので、loader は row を drop し、`empty-apps` で場所を報告する
+  （`Config.rejectEmptyApps`）。`nil` に畳むと、限定するための key が、すべての app で発火する binding を作る。
+  だから、出力の JSON の `apps` が空の配列になることは無い。
 - **`dropped[]` は `--include-dropped` に関わらず埋まる**。flag が決めるのは text の表示だけ。機械の利用者は
   常に drop を見る。
 - **`chord daemon --reload --dry-run` は純粋な parser + differ である** — DNC の通知を post せず、daemon の

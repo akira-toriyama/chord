@@ -231,6 +231,14 @@ extension Config {
             return .invalid
         }
 
+        // Here and not in makeBinding, which would report it once per input.
+        if rejectEmptyApps(
+            row["apps"], section: "[[fallbacks]]", name: baseName, spans: baseSpans,
+            warnings: &warnings)
+        {
+            return .invalid
+        }
+
         // The synthesized `input` comes from the `inputs` array — point
         // any input complaint there.
         var synthSpanFields = baseSpans.fields

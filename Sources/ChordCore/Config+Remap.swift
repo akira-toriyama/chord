@@ -19,7 +19,7 @@ extension Config {
     ///   * `map` must be a non-empty inline table whose values are
     ///     all strings (interpreted as `action-keys`).
     ///   * `apps` is optional and inherited verbatim by every
-    ///     expanded binding.
+    ///     expanded binding. A list that names no app drops the row.
     ///   * `action-shell` is intentionally not supported — the issue
     ///     spec restricts remap to action-keys only.
     static func parseRemaps(
@@ -87,6 +87,14 @@ extension Config {
             }
             if mapTable.isEmpty {
                 failRemap("map must contain at least one entry", at: mapSpan)
+                continue
+            }
+            // Here and not in makeBinding, which would report it once per map entry.
+            if rejectEmptyApps(
+                row["apps"], section: "[[remap]]", name: baseName, spans: spans,
+                warnings: &warnings)
+            {
+                dropped += 1
                 continue
             }
 

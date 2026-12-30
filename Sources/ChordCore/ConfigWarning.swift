@@ -100,6 +100,10 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
         /// bundle-id, empty per-app array, `apps` and `per-app`
         /// simultaneously set).
         case perAppParseError = "per-app-parse-error"
+        /// A row's `apps` is a list that names no app: `[]`, or one with no
+        /// string in it. The row is dropped. To match every app, `apps` is
+        /// left out.
+        case emptyApps = "empty-apps"
         /// v0.9.0: `@name(args)` call-site error — alias body has
         /// `{{N}}` placeholder but the call doesn't supply enough
         /// args, or the parenthesised arg list is malformed.
