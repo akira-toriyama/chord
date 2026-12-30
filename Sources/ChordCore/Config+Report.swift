@@ -11,14 +11,23 @@ extension Config {
     /// Both see a row that lacks an input, or a delay of 0. The parser's words win: it
     /// names the binding, and it is what dropped the row. So sill's error about a row is
     /// left out when a parser spoke about the same row, except for what no parser looks
-    /// at: a name nobody declared, and the keys sill decodes.
+    /// at: a name nobody declared, and the keys sill decodes. Of those keys, a parser
+    /// looks at `apps` and `input-source`: sill says that a value of another type is
+    /// ignored, and the parser says that it cost the row.
     static func merge(
         _ errors: [ValidationError], in tree: Toml.SpannedTree, with warnings: [ConfigWarning]
     ) -> [ConfigWarning] {
         let judged = Set(warnings.compactMap { $0.source.flatMap(tree.row(at:)) })
         let decoded = Set(ChordConfigSchema.scopeFields.map { Toml.PathSegment.key($0.key) })
+        let refused = Set(
+            warnings.filter { $0.kind == .fieldTypeMismatch }.compactMap(\.source))
         let kept = errors.filter { error in
             if case .unknownKey = error.rule { return true }
+            if case .typeMismatch(let key, _) = error.rule, error.path.last == .key(key),
+                scopeKeys.contains(key), let span = error.span, refused.contains(span)
+            {
+                return false
+            }
             guard let row = tree.row(holding: error.path) ?? error.span.flatMap(tree.row(at:)),
                 judged.contains(row)
             else { return true }

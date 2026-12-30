@@ -104,6 +104,8 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
         /// string in it. The row is dropped. To match every app, `apps` is
         /// left out.
         case emptyApps = "empty-apps"
+        /// The same for a row's `input-source`.
+        case emptyInputSource = "empty-input-source"
         /// v0.9.0: `@name(args)` call-site error — alias body has
         /// `{{N}}` placeholder but the call doesn't supply enough
         /// args, or the parenthesised arg list is malformed.
@@ -129,9 +131,11 @@ public struct ConfigWarning: Sendable, Hashable, CustomStringConvertible {
         /// `name`) are exempt.
         case duplicateBindingName = "duplicate-binding-name"
         /// A key that is there with a value of another TOML type (e.g.
-        /// `passthrough = "true"`, or `input-source = 3`). The value is not
+        /// `passthrough = "true"`, or `when-var = 3`). The value is not
         /// used, so without the warning it looks exactly like "the option
-        /// had no effect". In a list, each such element is reported.
+        /// had no effect". In a list, each such element is reported. For
+        /// `apps` and `input-source` the row is dropped, because without
+        /// the key it would fire everywhere.
         case fieldTypeMismatch = "field-type-mismatch"
         /// Reserved for future surface-area expansion (e.g.
         /// `[include]` cycles). Kept as a catch-all so a downstream

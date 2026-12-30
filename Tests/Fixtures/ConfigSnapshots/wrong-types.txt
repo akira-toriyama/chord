@@ -8,8 +8,8 @@ dropped: 13
 16:8 v-key-alias-invalid <text> v-key-aliases.text (config.toml:16:8): expected integer, so it is ignored
 19:13 field-type-mismatch battery.threshold (config.toml:19:13): expected integer, so it is ignored
 20:16 field-type-mismatch battery.action-shell (config.toml:20:16): expected string, so it is ignored
-26:8 field-type-mismatch <scope> bindings[0].apps (config.toml:26:8): expected array of strings, so it is ignored
-27:16 field-type-mismatch <scope> bindings[0].input-source (config.toml:27:16): expected string or array of strings, so it is ignored
+26:8 field-type-mismatch <scope> [[bindings]] 'scope' (config.toml:26:8): 'apps' must be an array of strings, so the row is dropped — write apps = ["com.apple.Safari"]
+27:16 field-type-mismatch <scope> [[bindings]] 'scope' (config.toml:27:16): 'input-source' must be a string or an array of strings, so the row is dropped
 28:10 field-type-mismatch <scope> bindings[0].repeat (config.toml:28:10): expected string, so it is ignored
 29:15 field-type-mismatch <scope> bindings[0].passthrough (config.toml:29:15): expected boolean, so the default is used
 35:8 field-type-mismatch <elements> bindings[1].apps[1] (config.toml:35:8): expected string, so it is ignored

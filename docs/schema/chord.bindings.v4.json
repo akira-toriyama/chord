@@ -144,7 +144,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Bundle-id glob patterns. Absent = match every app (the user didn't write `apps`); present = explicit allow/deny list, never empty (a row whose `apps` names no app is in `dropped` as `empty-apps`)."
+          "description": "Bundle-id glob patterns. Absent = match every app (the user didn't write `apps`); present = explicit allow/deny list, never empty (a row whose `apps` names no app is in `dropped` as `empty-apps`, and one whose `apps` is not an array as `field-type-mismatch`)."
         },
         "action": {
           "$ref": "#/$defs/action"
@@ -193,7 +193,7 @@
           "items": {
             "type": "string"
           },
-          "description": "chord 0.9.0+: input-source-id glob filter list (same allow / `!`-deny / `*`-wildcard semantics as `apps`). The binding fires only when the current macOS text input source matches. Omitted when unset (no filter)."
+          "description": "chord 0.9.0+: input-source-id glob filter list (same allow / `!`-deny / `*`-wildcard semantics as `apps`). The binding fires only when the current macOS text input source matches. Omitted when unset (no filter), and never empty (a row whose `input-source` names no input source is in `dropped` as `empty-input-source`, and one whose `input-source` is neither a string nor an array as `field-type-mismatch`)."
         },
         "action_keys_delay_ms": {
           "type": "integer",
@@ -772,6 +772,7 @@
             "remap-parse-error",
             "per-app-parse-error",
             "empty-apps",
+            "empty-input-source",
             "action-alias-call-error",
             "unknown-option-key",
             "unknown-key",
@@ -779,7 +780,7 @@
             "field-type-mismatch",
             "other"
           ],
-          "description": "Stable discriminator drawn from ConfigWarning.Kind. Renaming any value is a schema major bump. v2.x additions are forward-compatible: input-alias-non-string / input-alias-shadows-modifier / input-alias-invalid-body / undefined-input-alias (from [input-aliases] + $-prefixed references); condition-parse-error / hold-while-parse-error / action-set-parse-error (from v2 stateful bindings). v0.7–0.9 additions are likewise forward-compatible: sequence-parse-error (0.7) / remap-parse-error, per-app-parse-error (0.8) / action-alias-call-error, unknown-option-key, unknown-key (0.9) / duplicate-binding-name. v-key-alias-invalid (0.10, from [v-key-aliases]) is likewise forward-compatible. field-type-mismatch (0.10, an optional [options] / [[bindings]] field present but of the wrong TOML type — e.g. passthrough = \"true\") is likewise forward-compatible. battery-invalid (3.1.0, the [battery] table cannot run: threshold missing / outside 1–100, action-shell missing / empty) is likewise forward-compatible. empty-apps (7.0.0, a row whose apps list names no app) is likewise forward-compatible."
+          "description": "Stable discriminator drawn from ConfigWarning.Kind. Renaming any value is a schema major bump. v2.x additions are forward-compatible: input-alias-non-string / input-alias-shadows-modifier / input-alias-invalid-body / undefined-input-alias (from [input-aliases] + $-prefixed references); condition-parse-error / hold-while-parse-error / action-set-parse-error (from v2 stateful bindings). v0.7–0.9 additions are likewise forward-compatible: sequence-parse-error (0.7) / remap-parse-error, per-app-parse-error (0.8) / action-alias-call-error, unknown-option-key, unknown-key (0.9) / duplicate-binding-name. v-key-alias-invalid (0.10, from [v-key-aliases]) is likewise forward-compatible. field-type-mismatch (0.10, an optional [options] / [[bindings]] field present but of the wrong TOML type — e.g. passthrough = \"true\"; since 7.0.0 an apps or input-source of the wrong type drops its row) is likewise forward-compatible. battery-invalid (3.1.0, the [battery] table cannot run: threshold missing / outside 1–100, action-shell missing / empty) is likewise forward-compatible. empty-apps, empty-input-source (7.0.0, a row whose apps or input-source list names nothing) are likewise forward-compatible."
         },
         "message": {
           "type": "string",

@@ -234,17 +234,17 @@ extension Config {
             return nil
         }
 
+        if rejectOpenScope(
+            row, section: section, name: name, spans: spans, warnings: &warnings)
+        {
+            return nil
+        }
         // A row the expansions made is decoded like one the user wrote. What is wrong
         // with these keys is in sill's report of the file.
         var keys = RowKeys()
         _ = ChordConfigSchema.Table(fields: ChordConfigSchema.scopeFields).decode(row, into: &keys)
         // Without it the key would repeat when the user asked for something else.
         if row["repeat"] != nil && keys.repeatStrategy == nil { return nil }
-        if rejectEmptyApps(
-            row["apps"], section: section, name: name, spans: spans, warnings: &warnings)
-        {
-            return nil
-        }
 
         // chord 0.9.0+ passthrough: fire action AND let the original
         // event reach the OS. Restricted to `action-shell` only —
@@ -338,25 +338,67 @@ extension Config {
         patterns == ["*"] ? nil : patterns
     }
 
-    /// Whether `apps` is a list without a single app in it, which is reported. The
-    /// caller drops the row: without the key it would fire in every app.
-    static func rejectEmptyApps(
-        _ apps: Toml.Value?, section: String, name: String?, spans: RowSpans,
+    /// A key that limits where a row fires.
+    private struct Scope {
+        let key: String
+        /// What one string in it names.
+        let noun: String
+        /// The value it takes, in the words of the report.
+        let type: String
+        /// Whether a string alone stands for a list of one.
+        let takesString: Bool
+        let whenEmpty: ConfigWarning.Kind
+    }
+
+    /// The keys `rejectOpenScope` looks at.
+    static let scopeKeys = Set(scopes.map(\.key))
+
+    private static let scopes = [
+        Scope(
+            key: "apps", noun: "app", type: "an array of strings",
+            takesString: false, whenEmpty: .emptyApps),
+        Scope(
+            key: "input-source", noun: "input source", type: "a string or an array of strings",
+            takesString: true, whenEmpty: .emptyInputSource)
+    ]
+
+    /// Whether `apps` or `input-source` is there and limits nothing: a value of another
+    /// type, or a list without a string in it. Each such key is reported. The caller
+    /// drops the row: without the key it would fire everywhere.
+    static func rejectOpenScope(
+        _ row: [String: Toml.Value], section: String, name: String?, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> Bool {
-        guard let list = apps?.asArray, list.allSatisfy({ $0.asString == nil }) else {
-            return false
+        var rejected = false
+        for scope in scopes {
+            guard let value = row[scope.key] else { continue }
+            if scope.takesString && value.asString != nil { continue }
+            let kind: ConfigWarning.Kind
+            let problem: String
+            if let list = value.asArray {
+                guard list.allSatisfy({ $0.asString == nil }) else { continue }
+                kind = scope.whenEmpty
+                problem =
+                    "'\(scope.key)' names no \(scope.noun), so the row is dropped — "
+                    + "leave '\(scope.key)' out to match every \(scope.noun)"
+            } else {
+                kind = .fieldTypeMismatch
+                let fix = value.asString.map {
+                    " — write \(scope.key) = \(Toml.encode(.array([.string($0)])))"
+                }
+                problem =
+                    "'\(scope.key)' must be \(scope.type), so the row is dropped" + (fix ?? "")
+            }
+            let span = spans.value(scope.key)
+            warnings.append(
+                ConfigWarning(
+                    kind: kind,
+                    message:
+                        "\(section) '\(name ?? "\(section) entry")'\(sourceTag(span)): \(problem)",
+                    source: span, bindingName: name))
+            rejected = true
         }
-        let span = spans.value("apps")
-        warnings.append(
-            ConfigWarning(
-                kind: .emptyApps,
-                message:
-                    "\(section) '\(name ?? "\(section) entry")'\(sourceTag(span)): "
-                    + "'apps' names no app, so the row is dropped — "
-                    + "leave 'apps' out to match every app",
-                source: span, bindingName: name))
-        return true
+        return rejected
     }
 
     /// The first `action-*-on-up` key present in `row`, or `nil` when

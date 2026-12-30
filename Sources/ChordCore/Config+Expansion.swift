@@ -52,6 +52,8 @@ extension Config {
     ///     entry's `bundle-id` becomes the binding's `apps`)
     ///   * `bundle-id` is required on each per-app entry
     ///   * empty `per-app` array drops the whole binding
+    ///   * an `input-source` in the base row that limits nothing drops the
+    ///     whole binding, even where an entry overrides it
     static func expandBindingPerApp(
         _ row: Toml.Row,
         at prefix: [Toml.PathSegment],
@@ -86,6 +88,13 @@ extension Config {
                         "[[bindings]] '\(displayName)'\(sourceTag(span)): "
                         + "per-app must contain at least one [[bindings.per-app]] entry",
                     source: span, bindingName: baseName))
+            return .invalid
+        }
+        // Here and not in makeBinding, which would report it once per entry.
+        if rejectOpenScope(
+            row.fields, section: "[[bindings]]", name: baseName, spans: baseSpans,
+            warnings: &warnings)
+        {
             return .invalid
         }
 
@@ -232,8 +241,8 @@ extension Config {
         }
 
         // Here and not in makeBinding, which would report it once per input.
-        if rejectEmptyApps(
-            row["apps"], section: "[[fallbacks]]", name: baseName, spans: baseSpans,
+        if rejectOpenScope(
+            row.fields, section: "[[fallbacks]]", name: baseName, spans: baseSpans,
             warnings: &warnings)
         {
             return .invalid
