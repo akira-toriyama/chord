@@ -7,9 +7,9 @@ import Synchronization
 /// and `daemon --toggle` read.
 ///
 /// The tap callback calls [write] for each fired binding, and must not wait
-/// for the disk. While the disk of a VM was busy, one write took 6.6 s, and
-/// more than half of the keys of a binding were typed into the app
-/// (macOS 27.3, 2026-12-30). So a queue of its own does the writing.
+/// for the disk: in a VM with a busy one, a write took up to 6.6 s, and up to
+/// 29% of the presses of a bound key reached the app (macOS 27.3,
+/// 2026-12-30). So a queue of its own does the writing.
 public final class StatusFile: Sendable {
     private let queue = DispatchQueue(label: "chord.status", qos: .userInitiated)
     /// The line that the queue has not started to write yet.

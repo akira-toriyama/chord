@@ -120,10 +120,10 @@ could land while a drag-scroll is being opened, and leave the pointer
 captured with no mode that a release would close. The tap callback waits
 for this lock, so never hold it across work that can block.
 
-The status file changes with each fired binding, and a busy disk can hold
-such a write for seconds. `StatusFile` therefore writes on a queue of its
-own, and a line that still waits there gives way to a newer one. Only
-`stop()` waits for the write, because the process exits next.
+A busy disk can hold a write for seconds, so the two files that change with
+the events are written on queues of their own. In `StatusFile`, a line that
+still waits gives way to a newer one. `WatchLog` writes every line, in
+order. Only `stop()` waits for them, because the process exits next.
 
 `Matcher` snapshots are shared between the main actor (where the
 controller publishes a new one after config reload) and the tap
