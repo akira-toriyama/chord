@@ -51,6 +51,12 @@ import Testing
         apps = []
         """,
         """
+        [[fallbacks]]
+        inputs = ["a", "b"]
+        action-noop = true
+        apps = []
+        """,
+        """
         [[remap]]
         modifiers = "ctrl"
         map = { b = "left", f = "right" }

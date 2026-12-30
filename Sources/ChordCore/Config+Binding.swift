@@ -341,7 +341,7 @@ extension Config {
     /// Whether `apps` is a list without a single app in it, which is reported. The
     /// caller drops the row: without the key it would fire in every app.
     static func rejectEmptyApps(
-        _ apps: Toml.Value?, section: String, name: String, spans: RowSpans,
+        _ apps: Toml.Value?, section: String, name: String?, spans: RowSpans,
         warnings: inout [ConfigWarning]
     ) -> Bool {
         guard let list = apps?.asArray, list.allSatisfy({ $0.asString == nil }) else {
@@ -352,7 +352,7 @@ extension Config {
             ConfigWarning(
                 kind: .emptyApps,
                 message:
-                    "\(section) '\(name)'\(sourceTag(span)): "
+                    "\(section) '\(name ?? "\(section) entry")'\(sourceTag(span)): "
                     + "'apps' names no app, so the row is dropped — "
                     + "leave 'apps' out to match every app",
                 source: span, bindingName: name))
