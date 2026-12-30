@@ -13,15 +13,18 @@ import Foundation
 public enum WatchLog {
     public static let path = "/tmp/chord-watch.log"
 
-    private static let lock = NSLock()
+    /// Writes the lines in the order of the calls. The daemon calls [append]
+    /// inside the tap callback, which must not wait for the disk.
+    private static let queue = DispatchQueue(label: "chord.watch", qos: .userInitiated)
     nonisolated(unsafe) private static let formatter: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f
     }()
 
-    /// Appends `[<ISO-8601 timestamp>] <message>` when the file exists; a
-    /// cheap no-op (one `stat`, the message never built) when it does not.
+    /// Soon appends `[<ISO-8601 time of the call>] <message>` when the file
+    /// exists; a cheap no-op (one `stat`, the message never built) when it
+    /// does not.
     ///
     /// `path` defaults to the canonical [path]; production never passes it.
     /// The seam exists for tests: a unit test points at an isolated temp file
@@ -33,12 +36,18 @@ public enum WatchLog {
         to path: String = path
     ) {
         guard FileManager.default.fileExists(atPath: path) else { return }
-        let line = "[\(formatter.string(from: Date()))] \(message())\n"
-        lock.lock()
-        defer { lock.unlock() }
-        guard let h = FileHandle(forWritingAtPath: path) else { return }
-        defer { try? h.close() }
-        _ = try? h.seekToEnd()
-        try? h.write(contentsOf: Data(line.utf8))
+        let time = Date()
+        let message = message()
+        queue.async {
+            guard let h = FileHandle(forWritingAtPath: path) else { return }
+            defer { try? h.close() }
+            _ = try? h.seekToEnd()
+            let line = "[\(formatter.string(from: time))] \(message)\n"
+            try? h.write(contentsOf: Data(line.utf8))
+        }
     }
+
+    /// Wait until every line is in its file. For a process that is about to
+    /// exit, never for the tap callback.
+    public static func flush() { queue.sync {} }
 }

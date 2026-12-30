@@ -92,6 +92,9 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 - **callback は main thread を待ってはならない**。macOS は、約 1 秒答えない tap を無効にし、待っていた event を
   app に渡す。tap を main の run loop に置くと、main が止まっている間のショートカットが、そのまま app に
   入力される。
+- **callback は status file と watch file の書き込みも待ってはならない**。disk が混んでいると、1 回の書き込みが
+  数秒かかることがある。[StatusFile](Sources/ChordApp/StatusFile.swift) と
+  [WatchLog](Sources/ChordCore/WatchLog.swift) は、それぞれ自分の queue で書く。
 - **入力の状態を変えるものは、`inputLock`（Controller.swift）の下で動く**: `handle`（tap の thread と、v-key の
   main）、reload、pause、停止、drag-scroll の watchdog。callback がこの lock を待つので、止まりうる処理を
   この lock の下で行わない。
@@ -481,8 +484,9 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
   行の単位で混ざり、動いている daemon の下で `rm /tmp/chord.log` をしても、次の行で作り直される。すべての
   app が欲しがる log の変更は、ここではなく sill に入れる。
 - **EventTap / dispatch の hot path では `log.debug` を気前よく使う**。無効のときの代償は bool の確認 1 つ
-  （message は autoclosure で、組み立てられない）。mouseMoved ごとの log はしない。drag-scroll の motion tap
-  は約 96 回/s 発火し、この条件があっても多すぎる。
+  （message は autoclosure で、組み立てられない）。有効のときは callback の中で file に書くので、disk が混んで
+  いると、割り当てたキーが app に漏れることがある（VM で測った、2026-12-30）。mouseMoved ごとの log はしない。
+  drag-scroll の motion tap は約 96 回/s 発火し、この条件があっても多すぎる。
 - **`WatchLog` は chord 自身の channel で、log の水準ではない**
   （[Sources/ChordCore/WatchLog.swift](Sources/ChordCore/WatchLog.swift)）: `daemon --watch` が tail する、
   event ごとの stream。ファイルがあることが購読を表すので、daemon は決してそれを作ってはならない — そして

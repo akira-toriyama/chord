@@ -10,8 +10,8 @@ import Foundation
 //     that a daemon holds `/tmp/chord.lock`, then posts one command; the
 //     daemon's `Controller.installControlIPC` reacts on the main actor.
 //   • The ONE SCALAR STATUS LINE is the status file the daemon rewrites on
-//     start / reload / pause / each dispatch (`Control.writeStatus`), read
-//     by `daemon --show` and `daemon --toggle` while a daemon runs.
+//     start / reload / pause / each dispatch ([StatusFile]), read by
+//     `daemon --show` and `daemon --toggle` while a daemon runs.
 //   • STRUCTURED READS (`chord query --…`) are the AF_UNIX
 //     request/response socket at [QuerySchema.socketPath] (`Control.query`).
 
@@ -40,19 +40,6 @@ enum ControlCommand: String, CaseIterable, Sendable {
 }
 
 public enum Control {
-
-    /// Rewrite the daemon's status file with one line:
-    /// `<ISO-8601 time>\t<status>`. `daemon --toggle` reads "paused" from
-    /// it, so a paused daemon's status starts with `paused `. Called from the
-    /// tap thread too (each fired binding); the write is atomic.
-    public static func writeStatus(_ status: String) {
-        let line = "\(ISO8601DateFormatter().string(from: Date()))\t\(status)\n"
-        do {
-            try ChordApp.link.writeStatus(line)
-        } catch {
-            log.line("status: cannot write \(ChordApp.link.statusPath) — \(error)")
-        }
-    }
 
     /// Read-only query to the running daemon over the AF_UNIX
     /// request/response socket ([QuerySchema.socketPath]). Sends one

@@ -23,6 +23,7 @@ public final class Controller {
     /// Controller+DragScroll extension can arm / disarm it, same as
     /// `querySource` is for the QueryServer extension.
     let motionSource: any MotionSource
+    private let statusFile: StatusFile
     private var matcher: Matcher
     private var config: ChordConfig
     private var observers: [NSObjectProtocol] = []
@@ -34,11 +35,13 @@ public final class Controller {
 
     public init(
         source: any EventSource = MacOSEventSource(),
-        motionSource: any MotionSource = MacOSMotionSource()
+        motionSource: any MotionSource = MacOSMotionSource(),
+        statusFile: StatusFile = StatusFile()
     ) {
         self.source = source
         self.vkeySource = VKeyHIDSource()
         self.motionSource = motionSource
+        self.statusFile = statusFile
         self.config = .init()
         self.matcher = Matcher(bindings: [], excludeApps: [])
     }
@@ -61,7 +64,7 @@ public final class Controller {
 
         installControlIPC()
         installQueryServer()
-        Control.writeStatus("started bindings=\(matcher.bindings.count)")
+        statusFile.write("started bindings=\(matcher.bindings.count)")
     }
 
     public func stop() {
@@ -76,7 +79,10 @@ public final class Controller {
         configWatcher?.stop()
         configWatcher = nil
         teardownQueryServer()
-        Control.writeStatus("stopped")
+        statusFile.write("stopped")
+        // The process exits next.
+        statusFile.flush()
+        WatchLog.flush()
     }
 
     nonisolated private func handle(_ event: InputEvent) -> EventOutcome {
@@ -235,7 +241,7 @@ public final class Controller {
         recordFire(
             name: binding.name, app: event.frontmostBundleID,
             action: describeAction(binding.action))
-        Control.writeStatus("fired \(binding.name)")
+        statusFile.write("fired \(binding.name)")
         // chord 0.9.0+ passthrough: action fires above, but we let the
         // original event reach the OS. No paired-up to capture (the
         // OS sees both down + up natively), so skip the pendingUps
@@ -585,7 +591,7 @@ public final class Controller {
         }
         let status = value ? "paused" : "resumed"
         log.line("control: \(status)")
-        Control.writeStatus("\(status) bindings=\(matcher.bindings.count)")
+        statusFile.write("\(status) bindings=\(matcher.bindings.count)")
     }
 
     nonisolated func matcherSnapshot() -> Matcher {
@@ -602,7 +608,7 @@ public final class Controller {
 
     public func reload() {
         loadConfig(reason: "reload")
-        Control.writeStatus("reloaded bindings=\(matcher.bindings.count)")
+        statusFile.write("reloaded bindings=\(matcher.bindings.count)")
     }
 
     private func loadConfig(reason: String) {

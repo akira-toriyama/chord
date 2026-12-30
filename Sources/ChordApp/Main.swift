@@ -194,7 +194,7 @@ enum ChordApp {
     /// `daemon --toggle` reads the running daemon's status line and posts
     /// the opposite of what it says, then names the state it asked for
     /// (`chord: paused` / `chord: resumed`) — a hotkey script's only way to
-    /// learn which way it flipped. The daemon (`Control.writeStatus`) always
+    /// learn which way it flipped. The daemon ([StatusFile]) always
     /// prefixes an ISO8601 timestamp + tab and the paused payload is
     /// "paused bindings=N", so a `"\tpaused "` substring is the only signal
     /// of paused state — `--resume` and `fired …` both overwrite the line.
