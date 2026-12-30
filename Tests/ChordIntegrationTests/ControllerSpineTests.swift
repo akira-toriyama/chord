@@ -39,7 +39,7 @@ final class ControllerSpineTests {
     {
         let matcher = Matcher(bindings: bindings, excludeApps: excludeApps)
         let src = TestEventSource()
-        let ctrl = Controller(source: src)
+        let ctrl = Controller(source: src, statusFile: StatusFile { _ in })
         try ctrl.startForTesting(matcher: matcher)
         live.append(ctrl)
         return (ctrl, src)

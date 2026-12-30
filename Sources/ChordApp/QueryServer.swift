@@ -15,8 +15,7 @@ import Foundation
 /// lock-guarded snapshots the tap thread reads (paused flag / state
 /// store / matcher) plus a small MainActor-published metadata block
 /// ([sharedMeta]). The tap hot path is never touched — `recordFire`
-/// is one NSLock + a ring append, strictly cheaper than the
-/// `writeStatus` file write already on that line.
+/// is one NSLock + a ring append.
 extension Controller {
 
     /// Bind + listen on the query socket and arm a DispatchSource that

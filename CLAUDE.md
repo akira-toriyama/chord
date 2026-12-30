@@ -92,6 +92,8 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 - **callback は main thread を待ってはならない**。macOS は、約 1 秒答えない tap を無効にし、待っていた event を
   app に渡す。tap を main の run loop に置くと、main が止まっている間のショートカットが、そのまま app に
   入力される。
+- **callback は status file の書き込みも待ってはならない**。disk が混んでいると、1 回の書き込みが数秒かかる。
+  binding の発火ごとの 1 行は、[StatusFile](Sources/ChordApp/StatusFile.swift) が自分の queue で書く。
 - **入力の状態を変えるものは、`inputLock`（Controller.swift）の下で動く**: `handle`（tap の thread と、v-key の
   main）、reload、pause、停止、drag-scroll の watchdog。callback がこの lock を待つので、止まりうる処理を
   この lock の下で行わない。

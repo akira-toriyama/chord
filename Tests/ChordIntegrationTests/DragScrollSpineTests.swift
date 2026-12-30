@@ -126,7 +126,8 @@ final class DragScrollSpineTests {
     ) throws -> (Controller, TestEventSource, TestMotionSource) {
         let src = TestEventSource()
         let motion = TestMotionSource()
-        let ctrl = Controller(source: src, motionSource: motion)
+        let ctrl = Controller(
+            source: src, motionSource: motion, statusFile: StatusFile { _ in })
         try ctrl.startForTesting(
             matcher: Matcher(bindings: bindings, fallbacks: fallbacks, excludeApps: []))
         live.append(ctrl)

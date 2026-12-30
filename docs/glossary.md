@@ -879,7 +879,7 @@ outcome to `CLIKit.finish`, the one exit site. The rules are CLIKit's
 | Path | Role |
 |---|---|
 | `/tmp/chord.log` | persistent log; always written, stderr-mirrored under CHORD_DEBUG |
-| `/tmp/chord.status` | reverse-direction IPC file for daemon state (complements one-way DNC) |
+| `/tmp/chord.status` | reverse-direction IPC file for daemon state (complements one-way DNC); [StatusFile](../Sources/ChordApp/StatusFile.swift) writes it |
 | `/tmp/chord-loaded.json` | binding snapshot from the last reload; the diff base for `daemon --reload --dry-run` |
 | `/tmp/chord-watch.log` | per-event structured log for `chord daemon --watch` (chord 0.9.0+). **File existence = the subscribe signal**; the daemon writes only while it exists; `rm` silences it |
 

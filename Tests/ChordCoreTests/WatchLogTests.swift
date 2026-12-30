@@ -34,6 +34,7 @@ import Testing
         // Pre-condition: file absent (unique path, never created yet).
         #expect(!FileManager.default.fileExists(atPath: path))
         WatchLog.append("hello", to: path)
+        WatchLog.flush()
         // Still gone — WatchLog.append must not create the file itself.
         #expect(
             !FileManager.default.fileExists(atPath: path),
@@ -45,6 +46,7 @@ import Testing
         #expect(FileManager.default.createFile(atPath: path, contents: nil))
         WatchLog.append("event-1", to: path)
         WatchLog.append("event-2", to: path)
+        WatchLog.flush()
 
         let body = try String(contentsOfFile: path, encoding: .utf8)
         // Both lines present, in order.
@@ -58,6 +60,7 @@ import Testing
     @Test func watchLineFormatHasTimestampPrefix() throws {
         #expect(FileManager.default.createFile(atPath: path, contents: nil))
         WatchLog.append("alpha", to: path)
+        WatchLog.flush()
         let body = try String(contentsOfFile: path, encoding: .utf8)
         // The line starts with `[<ISO-8601 timestamp>]` per WatchLog.swift.
         // We don't pin the exact timestamp; just confirm the bracket
@@ -70,9 +73,27 @@ import Testing
     @Test func removingFileSilencesSubsequentWatches() throws {
         #expect(FileManager.default.createFile(atPath: path, contents: nil))
         WatchLog.append("kept", to: path)
+        WatchLog.flush()
         try FileManager.default.removeItem(atPath: path)
         WatchLog.append("dropped", to: path)
+        WatchLog.flush()
         // File should still be absent (WatchLog.append noop'd).
         #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
+    /// The daemon appends inside the tap callback. A pipe stands in for a
+    /// busy disk: to open one for writing takes until somebody reads it.
+    @Test func appendReturnsWhileTheFileIsBusy() throws {
+        try #require(mkfifo(path, 0o600) == 0)
+        let returned = DispatchSemaphore(value: 0)
+        Thread.detachNewThread { [path] in
+            WatchLog.append("late", to: path)
+            returned.signal()
+        }
+        #expect(returned.wait(timeout: .now() + 5) == .success)
+
+        let reader = try #require(FileHandle(forReadingAtPath: path))
+        let line = try #require(try reader.readToEnd())
+        #expect(String(decoding: line, as: UTF8.self).hasSuffix("] late\n"))
     }
 }
