@@ -2,7 +2,8 @@ import Testing
 @testable import ChordCore
 
 /// A key that is there with a value of another TOML type keeps its default, and is
-/// reported once, as `field-type-mismatch`. A valid config has none of them.
+/// reported once, as `field-type-mismatch`. A valid config has none of them. `apps` and
+/// `input-source` cost the row instead: see OpenScopeTests.
 @Suite struct FieldTypeMismatchTests {
 
     private func mismatches(_ r: Config.ParseResult) -> [ConfigWarning] {
@@ -93,25 +94,6 @@ import Testing
         #expect(m[0].bindingName == "pt")
     }
 
-    @Test func bindingInputSourceWrongType() throws {
-        let r = try Config.parse(
-            """
-            [[bindings]]
-            name = "is"
-            input = "cmd - a"
-            action-shell = "echo hi"
-            input-source = 3
-            """)
-        #expect(r.config.bindings.count == 1)
-        #expect(r.config.bindings[0].inputSource == nil)
-        let m = mismatches(r)
-        #expect(m.count == 1)
-        #expect(
-            m[0].message
-                == "bindings[0].input-source (config.toml:5:16): expected string or array of strings, so it is ignored"
-        )
-    }
-
     @Test func bindingInputSourceNonStringElements() throws {
         let r = try Config.parse(
             """
@@ -133,8 +115,7 @@ import Testing
     /// The parsers of the rows pass over these. The binding loads without the key, so
     /// the report is the only trace.
     @Test(arguments: [
-        ("apps", "\"com.apple.Safari\""), ("when-var", "3"), ("hold-while", "3"),
-        ("name", "7"), ("action-toggle-var", "3")
+        ("when-var", "3"), ("hold-while", "3"), ("name", "7"), ("action-toggle-var", "3")
     ])
     func rowKeysNoParserReportsAreReported(_ key: String, _ value: String) throws {
         let r = try Config.parse(

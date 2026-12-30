@@ -186,7 +186,7 @@ public enum BindingsSchema {
         public let repeatStrategy: String?
         /// chord 0.9.0+: input-source-id glob filter list. Same
         /// allow / `!`-deny / `*`-wildcard semantics as `apps`.
-        /// Omitted when nil.
+        /// Omitted when nil, and never `[]`, as with `apps`.
         public let inputSource: [String]?
         /// chord 0.10.0+: inter-key delay (ms) for a multi-key
         /// `action-keys` array. Omitted when nil (post back-to-back).

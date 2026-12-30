@@ -134,6 +134,12 @@ action-noop = true
 apps = []
 
 [[bindings]]
+name = "no input source"
+input = "cmd - q"
+action-noop = true
+input-source = []
+
+[[bindings]]
 name = "still here"
 input = "cmd - z"
 action-noop = true

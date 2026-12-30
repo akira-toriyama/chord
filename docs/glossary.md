@@ -238,8 +238,8 @@ major bump = v4).
 | `hold-while` | keep the var only while modifiers are held | mutually exclusive with `hold-while-timeout` |
 | `hold-while-timeout` | clear the var after N ms of inactivity | mutually exclusive with `hold-while` |
 | `action-*-on-up` | action fired on the paired key-up | `action-keys-on-up` etc. |
-| `apps` | bundle-id glob array | `["*"]` is treated as nil; `"!com.example"` excludes; `[]` drops the row (`empty-apps`) |
-| `input-source` | macOS keyboard input-source id glob array (chord 0.9.0+) | same glob semantics as `apps`; a lone string sugars to a 1-element array; `[]` is treated as nil |
+| `apps` | bundle-id glob array | `["*"]` is treated as nil; `"!com.example"` excludes; `[]` drops the row (`empty-apps`), and so does a value that is not an array (`field-type-mismatch`) |
+| `input-source` | macOS keyboard input-source id glob array (chord 0.9.0+) | same glob semantics as `apps`; a lone string sugars to a 1-element array; `[]` drops the row (`empty-input-source`), and so does a value that is neither a string nor an array (`field-type-mismatch`) |
 | `passthrough` | `true` also lets the original event through to the OS (chord 0.9.0+) | allowed only with `action-shell` / `action-set-var` / `action-toggle-var`; mutually exclusive with `action-keys` / `on-up` / `noop` |
 | `repeat` | typematic autorepeat strategy (chord 0.9.0+) | `"fire-each"` (default) / `"ignore"` (fire once) / `"passthrough"` (fire, then let repeats through) |
 
@@ -336,13 +336,14 @@ strict-side: `"lcmd"`, `"rcmd"`, `"lopt"`, `"ropt"`, `"lctrl"`, `"rctrl"`, `"lsh
 | `"remap-parse-error"` | an invalid `[[remap]]` line (missing modifiers, non-inline-table map, non-string values, …) (chord 0.8.0+) |
 | `"per-app-parse-error"` | an invalid `[[bindings.per-app]]` line (missing bundle-id, mutual-exclusion violation with `apps`) (chord 0.8.0+) |
 | `"empty-apps"` | a row's `apps` is a list that names no app: `[]`, or one with no string in it. The row is dropped; leave `apps` out to match every app (chord 7.0.0+) |
+| `"empty-input-source"` | the same for `input-source`: leave it out to match every input source (chord 7.0.0+) |
 | `"action-alias-call-error"` | `@name(args)` with missing arguments / unparsable args (chord 0.9.0+) |
 | `"unknown-option-key"` | an unrecognized key inside `[options]` (typo detection; chord 0.9.0+) |
 | `"unknown-key"` | a key or a table that config.toml does not have, at any depth: a typo like `actoin-shell`, **or a misspelled header (`[[bindigs]]` / `[optoins]`)**, which loses everything under it. The runtime ignores it; `--strict` exits 1. Known is what `ChordConfigSchema` declares, which is also what `--emit-schema` prints |
 | `"duplicate-binding-name"` | multiple user-named `[[bindings]]` lines share a name (synthetic `binding-N` names excluded) |
 | `"v-key-alias-invalid"` | a `[v-key-aliases]` value is non-integer / out of range (outside 1–255) / a name shadows a builtin key, modifier, or the `v-key` wildcard (chord 0.10.0+) |
 | `"battery-invalid"` | the `[battery]` table cannot run: `threshold` missing or outside 1–100, `action-shell` missing or empty — the whole watch is disabled. A wrong TOML type on either key is `field-type-mismatch`, an unresolvable `@name` is `undefined-action-alias` / `action-alias-call-error`, an unknown key is `unknown-key` (chord 3.1.0+) |
-| `"field-type-mismatch"` | a key **exists but its value has the wrong TOML type** (e.g. `passthrough = "true"`, `when-var = 3`), in a place where no other kind says so. The value is not used and the default stays. In a list, each element of the wrong type is one entry. `--strict` exits 1 (chord 0.10.0+) |
+| `"field-type-mismatch"` | a key **exists but its value has the wrong TOML type** (e.g. `passthrough = "true"`, `when-var = 3`), in a place where no other kind says so. The value is not used and the default stays, except that a wrong `apps` or `input-source` drops the row, which would otherwise fire everywhere (chord 7.0.0+). In a list, each element of the wrong type is one entry. `--strict` exits 1 (chord 0.10.0+) |
 | `"other"` | future catch-all |
 
 ---

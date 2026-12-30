@@ -141,11 +141,13 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 - **`modifier_sides` は論理的な modifier ごとであり、平らではない**。理由: canon Q1-2 — 利用者のコードを
   きれいに保つ（「ctrl が押されているか」の確認が、`ctrl|lctrl|rctrl` の OR ではなく、欄 1 つの参照で済む）。
   平らにしない。
-- **`apps` を書かないことと `apps = []` は、意味が違う**。書かなければ、すべての app に一致する。`["*"]` も
-  同じで、loader が `nil` に畳む。`apps = []` と、文字列が 1 つも無い配列（`[1]`）は、app を 1 つも挙げて
-  いない。ほぼ確実にユーザーの間違いなので、loader は row を drop し、`empty-apps` で場所を報告する
-  （`Config.rejectEmptyApps`）。`nil` に畳むと、限定するための key が、すべての app で発火する binding を作る。
-  だから、出力の JSON の `apps` が空の配列になることは無い。
+- **`apps` と `input-source` は、書かないことと、絞り込めない値を書くことの意味が違う**。書かなければ、すべてに
+  一致する。`["*"]` も同じで、loader が `nil` に畳む。`[]` と、文字列が 1 つも無い配列（`[1]`）は、何も挙げて
+  いない。型の違う値（配列でない `apps = "com.apple.Safari"`、`input-source = 3`）は読めない。どれもほぼ確実に
+  ユーザーの間違いなので、loader は row を drop し、前の 2 つは `empty-apps` / `empty-input-source`、型の違いは
+  `field-type-mismatch` で場所を報告する（`Config.rejectOpenScope`）。`nil` に畳むと、限定するための key が、
+  どこでも発火する binding を作る。だから、出力の JSON の `apps` と `input_source` が空の配列になることは無い。
+  文字列だけの `input-source = "…"` は、1 つだけの配列の略記で、正しい書き方である。
 - **`dropped[]` は `--include-dropped` に関わらず埋まる**。flag が決めるのは text の表示だけ。機械の利用者は
   常に drop を見る。
 - **`chord daemon --reload --dry-run` は純粋な parser + differ である** — DNC の通知を post せず、daemon の
@@ -431,7 +433,8 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
   文法がある key は `schemaOnly` で宣言し、行の parser（`Config+*.swift`）が同じ tree から読む。
 - **1 つの誤りの報告は 1 回。** sill の検査と行の parser は、同じ行の同じ誤りを見る。
   [Config+Report.swift](Sources/ChordCore/Config+Report.swift) の `merge` が、parser の報告した行では sill の報告を
-  外す。知らない key と、sill が decode する key（`scopeFields`）は、いつも sill が報告する。
+  外す。知らない key と、sill が decode する key（`scopeFields`）は、いつも sill が報告する。例外は `apps` と
+  `input-source` の型の違いで、row を drop した parser の報告だけを残す。
 - **inline table は使え**、chord はそれに依存している: `when-vars = { a = 1, b = 2 }`（`[when]` の条件 —
   Config+Condition.swift）と `[[remap]] map = { … }`（Config+Remap.swift）は、どちらも
   `Toml.Value.table` を decode する。新しい `.toml` の書き方の上限は、swift-toml-edit の TOML 1.0 の完全な
